@@ -34,7 +34,7 @@ export default function ParentsPage() {
               Data-Driven Decisions
             </h3>
             <p style={{ color: 'var(--text-main)', lineHeight: '1.6' }}>
-              Our recommendations are not based on guesswork. We analyze over 1,200+ Indian career paths, incorporating real-time market demand, salary ranges, and growth trends to ensure your child chooses a viable path.
+              Our recommendations are not based on guesswork. We analyze 365+ Indian career paths, incorporating real-time market demand, salary ranges, and growth trends to ensure your child chooses a viable path.
             </p>
           </div>
           <div>
@@ -90,7 +90,7 @@ export default function ParentsPage() {
             <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--bg-offset)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: 'bold', flexShrink: 0 }}>3</div>
             <div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.5rem' }}>Explore the Unknown</h3>
-              <p style={{ color: 'var(--text-main)', fontSize: '0.95rem', lineHeight: '1.5' }}>Be open to new career paths you might not have considered. The job market is evolving rapidly, and many of today's best careers didn't exist a decade ago.</p>
+              <p style={{ color: 'var(--text-main)', fontSize: '0.95rem', lineHeight: '1.5' }}>Be open to new career paths you might not have considered. The job market is evolving rapidly, and many of today&apos;s best careers didn&apos;t exist a decade ago.</p>
             </div>
           </div>
         </div>

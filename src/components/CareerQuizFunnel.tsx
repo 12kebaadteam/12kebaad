@@ -539,15 +539,17 @@ export default function CareerQuizFunnel({
               </div>
 
               <div className="quiz-sticky-footer">
-                <button
-                  type="button"
-                  disabled={!quizState.stream}
-                  onClick={() => setStep(2)}
-                  className="btn-primary quiz-continue-btn"
-                >
-                  Continue to Interests
-                  <ArrowRight size={18} aria-hidden="true" />
-                </button>
+                <div className="quiz-sticky-footer-inner">
+                  <button
+                    type="button"
+                    disabled={!quizState.stream}
+                    onClick={() => setStep(2)}
+                    className="btn-primary quiz-continue-btn"
+                  >
+                    Continue to Interests
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </motion.section>
           )}
@@ -661,27 +663,29 @@ export default function CareerQuizFunnel({
               )}
 
               <div className="quiz-sticky-footer">
-                <button
-                  type="button"
-                  disabled={
-                    quizState.selectedSectors.length < 1 ||
-                    quizState.selectedTags.length < 3
-                  }
-                  onClick={() => {
-                    setVibeIndex(0)
-                    setStep(3)
-                  }}
-                  className="btn-primary quiz-continue-btn"
-                >
-                  {quizState.selectedSectors.length < 1
-                    ? 'Select at least 1 sector'
-                    : quizState.selectedTags.length < 3
-                      ? `Pick ${3 - quizState.selectedTags.length} more interest${
-                          3 - quizState.selectedTags.length === 1 ? '' : 's'
-                        }`
-                      : 'Continue to Work Style'}
-                  <ArrowRight size={18} aria-hidden="true" />
-                </button>
+                <div className="quiz-sticky-footer-inner">
+                  <button
+                    type="button"
+                    disabled={
+                      quizState.selectedSectors.length < 1 ||
+                      quizState.selectedTags.length < 3
+                    }
+                    onClick={() => {
+                      setVibeIndex(0)
+                      setStep(3)
+                    }}
+                    className="btn-primary quiz-continue-btn"
+                  >
+                    {quizState.selectedSectors.length < 1
+                      ? 'Select at least 1 sector'
+                      : quizState.selectedTags.length < 3
+                        ? `Pick ${3 - quizState.selectedTags.length} more interest${
+                            3 - quizState.selectedTags.length === 1 ? '' : 's'
+                          }`
+                        : 'Continue to Work Style'}
+                    <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </motion.section>
           )}

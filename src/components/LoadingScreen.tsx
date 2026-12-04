@@ -2,11 +2,11 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
-import { Sparkles, Cpu, Search, Database } from "lucide-react";
+import { Cpu } from "lucide-react";
 
 const messages = [
   "Analyzing your profile...",
-  "Comparing with 1,000+ career paths...",
+  "Comparing with 365+ career paths...",
   "Running decision logic...",
   "Filtering by reality score...",
   "Consulting AI Advisor...",

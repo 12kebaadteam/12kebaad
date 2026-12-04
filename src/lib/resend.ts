@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { formatTopCollegesText } from './quizTypes';
 
 const resendApiKey = process.env.RESEND_API_KEY || 're_dummy_fallback_key';
 const resend = new Resend(resendApiKey);
@@ -161,9 +162,7 @@ export async function sendTop3CareerMatchesEmail(
       const salaryText = m.avg_salary_lpa
         ? `₹${m.avg_salary_lpa}L avg (₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr)`
         : `₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr`;
-      const collegesText = m.topColleges && m.topColleges.trim()
-        ? m.topColleges
-        : 'Explore recommended Indian institutions on 12kebaad.in';
+      const collegesText = formatTopCollegesText(m.topColleges);
       const reasonsHtml = (m.matchReasons || [])
         .map(
           (reason) =>

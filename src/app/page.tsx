@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import { 
   ArrowRight, 
   Users, 
@@ -19,9 +18,16 @@ import {
   Palette
 } from "lucide-react";
 
+interface TopCollegeItem {
+  id: string;
+  name: string;
+  location: string;
+  state: string;
+  realityScore?: number | null;
+}
+
 export default function HomePage() {
-  const { data: session } = useSession();
-  const [topColleges, setTopColleges] = useState<any[]>([]);
+  const [topColleges, setTopColleges] = useState<TopCollegeItem[]>([]);
 
   useEffect(() => {
     fetch('/api/colleges/top')
@@ -46,10 +52,10 @@ export default function HomePage() {
           >
             <h1 className="hero-title">
               Feeling stuck after 12th? <br />
-              <span className="text-accent">We've been there. Let's fix it.</span>
+              <span className="text-accent">We&apos;ve been there. Let&apos;s fix it.</span>
             </h1>
             <p className="hero-subtitle">
-              The pressure is real, and generic advice doesn't help. 
+              The pressure is real, and generic advice doesn&apos;t help. 
               Get a data-driven career roadmap based on your unique passions, not just your marks.
             </p>
             
@@ -81,7 +87,7 @@ export default function HomePage() {
           boxShadow: '0 12px 30px rgba(30, 58, 95, 0.15)'
         }}>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>1,270+</h3>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>365+</h3>
             <p style={{ opacity: 0.8, fontSize: '0.75rem' }}>Careers</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
@@ -284,7 +290,7 @@ export default function HomePage() {
                 <div style={{ display: 'flex', gap: '0.2rem', marginBottom: '0.75rem', color: '#FFD700' }}>
                   {[...Array(5)].map((_, j) => <Star key={j} size={14} fill="currentColor" />)}
                 </div>
-                <p style={{ fontStyle: 'italic', marginBottom: '1.5rem', fontSize: '1rem', lineHeight: '1.5' }}>"{t.quote}"</p>
+                <p style={{ fontStyle: 'italic', marginBottom: '1.5rem', fontSize: '1rem', lineHeight: '1.5' }}>&ldquo;{t.quote}&rdquo;</p>
                 <div>
                   <p style={{ fontWeight: '700', color: 'var(--primary)' }}>{t.name}</p>
                   <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t.stream} • {t.city}</p>

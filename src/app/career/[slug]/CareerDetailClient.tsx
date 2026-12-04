@@ -1,23 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { useParams } from 'next/navigation'
 import { 
   ArrowLeft, 
   Map, 
-  Download, 
-  Bookmark, 
   ChevronRight, 
-  TrendingUp, 
-  Target,
-  Clock,
-  Briefcase,
   GraduationCap,
   Sparkles,
-  MessageSquare,
   Globe,
-  Home,
   Users2,
   Calendar,
   Award,
@@ -28,11 +19,47 @@ import {
 import Link from 'next/link'
 import FeedbackSection from '@/components/FeedbackSection'
 import CommentSection from '@/components/CommentSection'
+import { formatEntryExam, formatTopCollegesList } from '@/lib/quizTypes'
 
-export default function CareerDetailClient({ initialCareer }: { initialCareer?: any }) {
+interface RelatedCareerItem {
+  id: string
+  name: string
+  slug?: string | null
+  stream: string
+}
+
+interface CareerDetailData {
+  id: string
+  name: string
+  slug?: string | null
+  description: string
+  stream: string
+  sector: string
+  salaryRangeMin: number
+  salaryRangeMax: number
+  demand: number
+  growth: number
+  avg_salary_lpa?: number | null
+  work_from_home_possible?: string | null
+  job_demand_trend?: string | null
+  interestTags?: string[]
+  roadmapSteps?: string[]
+  entryExam?: string | null
+  degreeRequired?: string | null
+  keySkills?: string[]
+  gender_diversity_index?: number | null
+  years_to_first_job?: number | null
+  self_employment_possible?: string | null
+  physical_demand?: string | null
+  state_specific_relevance?: string | null
+  certifications_recommended?: string[]
+  topColleges?: string | null
+  related?: RelatedCareerItem[]
+}
+
+export default function CareerDetailClient({ initialCareer }: { initialCareer?: CareerDetailData }) {
   const { slug } = useParams()
-  const router = useRouter()
-  const [career, setCareer] = useState<any>(initialCareer || null)
+  const [career, setCareer] = useState<CareerDetailData | null>(initialCareer || null)
   const [loading, setLoading] = useState(!initialCareer)
 
   useEffect(() => {
@@ -107,6 +134,10 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
             <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>TREND</p>
             <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>{career.job_demand_trend || "Stable"}</p>
           </div>
+          <div>
+            <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>ENTRY EXAM</p>
+            <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1rem' }}>{formatEntryExam(career.entryExam)}</p>
+          </div>
         </div>
       </div>
 
@@ -132,9 +163,9 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
             width: '2px', background: 'var(--border)', zIndex: 0 
           }} />
           
-          {(career.roadmapSteps?.length > 0 ? career.roadmapSteps : [
+          {((career.roadmapSteps?.length ?? 0) > 0 ? career.roadmapSteps! : [
             "Complete Class 12 in " + career.stream + " stream",
-            "Prepare for entrance exams like " + (career.entryExam || "CUET/Specific tests"),
+            "Prepare for admission via " + formatEntryExam(career.entryExam),
             "Pursue a " + (career.degreeRequired || "Bachelor's degree") + " in a related field",
             "Build core skills like " + (career.keySkills?.join(", ") || "Technical/Soft skills"),
             "Apply for internships or entry-level positions",
@@ -210,13 +241,13 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
           </div>
         )}
 
-        {career.certifications_recommended?.length > 0 && (
+        {(career.certifications_recommended?.length ?? 0) > 0 && (
           <div style={{ marginTop: '1.5rem' }}>
             <h4 style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Award size={18} style={{ color: 'var(--accent)' }} /> Recommended Certifications
             </h4>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-              {career.certifications_recommended.map((cert: string, i: number) => (
+              {career.certifications_recommended!.map((cert: string, i: number) => (
                 <span key={i} style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', padding: '0.5rem 1rem', borderRadius: '10px', fontSize: '0.85rem', color: 'var(--text-main)' }}>
                   {cert}
                 </span>
@@ -246,9 +277,9 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
             <GraduationCap size={20} style={{ color: 'var(--accent)' }} /> Top Colleges in India
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {(career.topColleges ? career.topColleges.split(/[,|]/) : ["Contact us for specialized list"]).map((college: string, i: number) => (
+            {formatTopCollegesList(career.topColleges, 10).map((college: string, i: number) => (
               <div key={i} style={{ padding: '1rem', background: 'var(--bg-offset)', borderRadius: '12px', border: '1px solid var(--border)', fontWeight: '600', color: 'var(--text-main)' }}>
-                {college.trim()}
+                {college}
               </div>
             ))}
           </div>
@@ -262,7 +293,7 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
         </h3>
         <div className="glass-panel">
           <p style={{ color: 'var(--text-muted)', lineHeight: '1.7', fontSize: '0.95rem' }}>
-            As a {career.name}, your day typically begins with {career.stream === 'Science' ? 'analyzing technical data and coordination meetings.' : 'strategic planning and client interactions.'} You'll spend most of your time solving complex problems and collaborating with team members. No two days are exactly alike, making it a dynamic and fulfilling choice for those who love to learn.
+            As a {career.name}, your day typically begins with {career.stream === 'Science' ? 'analyzing technical data and coordination meetings.' : 'strategic planning and client interactions.'} You&apos;ll spend most of your time solving complex problems and collaborating with team members. No two days are exactly alike, making it a dynamic and fulfilling choice for those who love to learn.
           </p>
         </div>
       </section>
@@ -303,13 +334,13 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
       </section>
 
       {/* Related Careers - Internal Linking Boost */}
-      {career.related?.length > 0 && (
+      {(career.related?.length ?? 0) > 0 && (
         <section style={{ marginBottom: '3rem' }}>
           <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary)', marginBottom: '2rem' }}>
             Similar Career Paths
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-            {career.related.map((rel: any) => (
+            {career.related!.map((rel: RelatedCareerItem) => (
               <Link 
                 key={rel.id} 
                 href={`/career/${rel.slug || rel.id}`}

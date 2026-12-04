@@ -116,7 +116,7 @@ export default async function FormPage({
           }}>
             {[
               '✦ Personalized career roadmap based on your interests',
-              '✦ Save and compare 1,270+ careers across all streams',
+              '✦ Save and compare 365+ careers across all streams',
               '✦ Top college recommendations matched to your profile',
             ].map((point, i) => (
               <div key={i} style={{

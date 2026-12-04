@@ -7,7 +7,7 @@ export const revalidate = 0
 
 export const metadata: Metadata = {
   title: 'Explore Career Options & Roadmaps After Class 12 | 12kebaad',
-  description: 'Browse 360+ comprehensive career roadmaps across Science, Commerce, and Arts in India. Compare salaries, entrance exam requirements, required degrees, and top colleges.',
+  description: 'Browse 365+ comprehensive career roadmaps across Science, Commerce, and Arts in India. Compare salaries, entrance exam requirements, required degrees, and top colleges.',
   alternates: {
     canonical: 'https://12kebaad.in/careers',
   },

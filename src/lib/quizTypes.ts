@@ -73,3 +73,38 @@ export const STREAM_LABELS: Record<string, string> = {
   Arts: 'Arts / Humanities',
   Any: 'Not Sure / Any Stream',
 }
+
+export function formatEntryExam(exam?: string | null): string {
+  const trimmed = exam?.trim() || ''
+  if (
+    !trimmed ||
+    trimmed.toLowerCase() === 'not applicable' ||
+    trimmed.toLowerCase() === 'none'
+  ) {
+    return 'Merit / Portfolio-Based (No Central Exam)'
+  }
+  return trimmed
+}
+
+export function formatTopCollegesList(raw?: string | null, limit = 5): string[] {
+  const trimmed = raw?.trim() || ''
+  if (
+    !trimmed ||
+    trimmed.toLowerCase().includes('no specific head organisations') ||
+    trimmed.toLowerCase().includes('no specific')
+  ) {
+    return ['Top State & Private Universities in India']
+  }
+  const items = trimmed
+    .split(/[,|]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (items.length === 0) {
+    return ['Top State & Private Universities in India']
+  }
+  return items.slice(0, limit)
+}
+
+export function formatTopCollegesText(raw?: string | null): string {
+  return formatTopCollegesList(raw, 6).join(', ')
+}

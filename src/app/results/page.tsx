@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 export const dynamic = 'force-dynamic'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useSession, signIn } from 'next-auth/react'
 import { motion } from 'framer-motion'
 import {
@@ -18,6 +19,9 @@ import {
   Briefcase,
   Mail,
   RotateCcw,
+  SlidersHorizontal,
+  Share2,
+  Check,
   Sparkles,
 } from 'lucide-react'
 import { exportToPDF } from '@/lib/pdfExport'
@@ -27,15 +31,43 @@ import {
   RankedCareerMatch,
   StoredQuizResults,
   STREAM_LABELS,
+  formatEntryExam,
+  formatTopCollegesList,
+  formatTopCollegesText,
 } from '@/lib/quizTypes'
 
+function GoogleIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      />
+    </svg>
+  )
+}
+
 export default function ResultsPage() {
+  const router = useRouter()
   const { data: session, status } = useSession()
   const [results, setResults] = useState<StoredQuizResults | null>(null)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [bookmarked, setBookmarked] = useState<string[]>([])
   const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const [copiedShare, setCopiedShare] = useState(false)
   const persistTriggeredRef = useRef<string | null>(null)
 
   const isAuthenticated = status === 'authenticated' && !!session?.user
@@ -176,6 +208,62 @@ export default function ResultsPage() {
     setExporting(false)
   }
 
+  const handleRetakeQuiz = () => {
+    try {
+      localStorage.removeItem(QUIZ_STATE_KEY)
+      localStorage.removeItem(QUIZ_RESULTS_KEY)
+      localStorage.removeItem('quiz_results')
+      const keysToRemove: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (key && key.startsWith('12kb_persisted_')) {
+          keysToRemove.push(key)
+        }
+      }
+      for (const k of keysToRemove) {
+        localStorage.removeItem(k)
+      }
+    } catch {
+      // ignore storage errors
+    }
+    router.push('/quiz')
+  }
+
+  const handleEditAnswers = () => {
+    router.push('/quiz?step=1')
+  }
+
+  const handleShareResult = async (topCareer: RankedCareerMatch) => {
+    const shareText = `I just took the 60-second career test on 12kebaad.in and got ${topCareer.name} (${topCareer.matchScore}% match)! Find yours:`
+    const shareUrl = 'https://12kebaad.in/quiz'
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'My 12kebaad Career Match',
+          text: shareText,
+          url: shareUrl,
+        })
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return
+        }
+        console.error('Share failed:', err)
+      }
+      return
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`)
+        setCopiedShare(true)
+        setTimeout(() => setCopiedShare(false), 2500)
+      } catch (err) {
+        console.error('Clipboard copy failed:', err)
+      }
+    }
+  }
+
   const toggleBookmark = async (careerId: string) => {
     const isBookmarked = bookmarked.includes(careerId)
     const updated = isBookmarked
@@ -239,23 +327,13 @@ export default function ResultsPage() {
     return range
   }
 
-  const parseColleges = (raw?: string | null) => {
-    if (!raw || !raw.trim() || raw.toLowerCase().includes('no specific')) {
-      return []
-    }
-    return raw
-      .split(/[,|]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 5)
-  }
-
   const renderMatchCard = (career: RankedCareerMatch, rankIndex: number, isPreviewLocked: boolean) => {
     const isBookmarked = bookmarked.includes(career.careerId)
     const stepsToShow = isAuthenticated
       ? career.roadmapSteps || []
       : (career.roadmapSteps || []).slice(0, 3)
-    const colleges = parseColleges(career.topColleges)
+    const colleges = formatTopCollegesList(career.topColleges)
+    const entryRouteText = formatEntryExam(career.entryExam)
 
     return (
       <motion.article
@@ -405,13 +483,56 @@ export default function ResultsPage() {
             gap: '0.75rem',
           }}
         >
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Degree: <strong style={{ color: 'var(--text-main)' }}>{career.degreeRequired || "Bachelor's"}</strong>
-          </span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem 1.25rem', fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            <span>
+              Degree: <strong style={{ color: 'var(--text-main)' }}>{career.degreeRequired || "Bachelor's"}</strong>
+            </span>
+            <span>
+              Entry: <strong style={{ color: 'var(--text-main)' }}>{entryRouteText}</strong>
+            </span>
+          </div>
 
-          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
             {!isPreviewLocked && (
               <>
+                {rankIndex === 0 && (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleShareResult(career)}
+                      className="btn-secondary"
+                      style={{
+                        padding: '0.55rem 0.95rem',
+                        fontSize: '0.86rem',
+                        minHeight: '42px',
+                        gap: '0.4rem',
+                      }}
+                    >
+                      <Share2 size={15} aria-hidden="true" />
+                      Share Result
+                    </button>
+                    {copiedShare && (
+                      <span
+                        role="status"
+                        aria-live="polite"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontSize: '0.8rem',
+                          fontWeight: 700,
+                          color: 'var(--success)',
+                          background: 'var(--success-badge-bg)',
+                          padding: '0.3rem 0.65rem',
+                          borderRadius: '9999px',
+                        }}
+                      >
+                        <Check size={13} aria-hidden="true" />
+                        Link copied!
+                      </span>
+                    )}
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => toggleBookmark(career.careerId)}
@@ -423,6 +544,10 @@ export default function ResultsPage() {
                     color: isBookmarked ? 'var(--primary)' : 'var(--text-muted)',
                     cursor: 'pointer',
                     display: 'inline-flex',
+                    minHeight: '42px',
+                    minWidth: '42px',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   }}
                   aria-label={isBookmarked ? `Remove ${career.name} bookmark` : `Bookmark ${career.name}`}
                 >
@@ -469,14 +594,24 @@ export default function ResultsPage() {
               {exporting ? 'Generating...' : 'Download PDF'}
             </button>
           )}
-          <Link
-            href="/quiz"
+          <button
+            type="button"
+            onClick={handleEditAnswers}
+            className="btn-secondary"
+            style={{ padding: '0.55rem 1rem', fontSize: '0.85rem', minHeight: '42px', gap: '0.4rem' }}
+          >
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            Edit Answers
+          </button>
+          <button
+            type="button"
+            onClick={handleRetakeQuiz}
             className="btn-secondary"
             style={{ padding: '0.55rem 1rem', fontSize: '0.85rem', minHeight: '42px', gap: '0.4rem' }}
           >
             <RotateCcw size={15} aria-hidden="true" />
             Retake Quiz
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -555,14 +690,7 @@ export default function ResultsPage() {
                   className="btn-primary"
                   style={{ width: '100%', padding: '0.9rem 1.5rem', fontSize: '0.98rem', gap: '0.65rem' }}
                 >
-                  <img
-                    src="https://authjs.dev/img/providers/google.svg"
-                    width="20"
-                    height="20"
-                    alt=""
-                    aria-hidden="true"
-                    style={{ background: '#fff', borderRadius: '50%', padding: '2px' }}
-                  />
+                  <GoogleIcon />
                   Unlock Free with Google
                 </button>
 
@@ -616,11 +744,9 @@ export default function ResultsPage() {
                 ))}
               </ul>
             )}
-            {career.topColleges && (
-              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#555' }}>
-                <strong>Top Colleges:</strong> {career.topColleges}
-              </p>
-            )}
+            <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#555' }}>
+              <strong>Top Colleges:</strong> {formatTopCollegesText(career.topColleges)}
+            </p>
           </div>
         ))}
       </div>
