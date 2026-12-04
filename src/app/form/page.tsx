@@ -25,7 +25,7 @@ export default async function FormPage({
   const session = await getServerSession(authOptions)
   
   if (session) {
-    redirect(callbackUrl || "/onboarding/qualification")
+    redirect(callbackUrl || "/quiz")
   }
 
   const getErrorMessage = (err?: string) => {

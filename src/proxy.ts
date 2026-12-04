@@ -9,11 +9,6 @@ export function proxy(request: NextRequest) {
     '/recommendations',
     '/bookmarks',
     '/update-profile',
-    '/onboarding',
-    '/quiz',
-    '/quiz-intro',
-    '/quiz-loading',
-    '/results',
   ]
 
   // Check if current path matches any private route exactly or as a sub-path
@@ -32,11 +27,7 @@ export function proxy(request: NextRequest) {
       // Redirect to sign in page (the /form page)
       const url = request.nextUrl.clone()
       url.pathname = '/form'
-      // Ensure starting the quiz always begins at Step 1 (qualification) after authentication
-      const returnUrl = (pathname === '/quiz' || pathname === '/quiz-intro' || pathname === '/quiz-loading')
-        ? '/onboarding/qualification'
-        : pathname
-      url.searchParams.set('callbackUrl', returnUrl)
+      url.searchParams.set('callbackUrl', pathname)
       return NextResponse.redirect(url)
     }
   }

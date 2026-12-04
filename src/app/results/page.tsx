@@ -1,33 +1,174 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-export const dynamic = "force-dynamic";
-import { useRouter } from 'next/navigation'
-import { motion } from 'framer-motion'
-import OnboardingProgress from '@/components/OnboardingProgress'
-import { 
-  TrendingUp, 
-  Map, 
-  Download, 
-  Bookmark, 
-  ChevronRight, 
-  Star,
-  Zap,
-  Target,
-  Globe
-} from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+export const dynamic = 'force-dynamic'
 import Link from 'next/link'
+import { useSession, signIn } from 'next-auth/react'
+import { motion } from 'framer-motion'
+import {
+  Zap,
+  CheckCircle2,
+  Lock,
+  ChevronRight,
+  Download,
+  Bookmark,
+  GraduationCap,
+  Map,
+  TrendingUp,
+  Briefcase,
+  Mail,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react'
 import { exportToPDF } from '@/lib/pdfExport'
-import { useSession } from 'next-auth/react'
+import {
+  QUIZ_RESULTS_KEY,
+  QUIZ_STATE_KEY,
+  RankedCareerMatch,
+  StoredQuizResults,
+  STREAM_LABELS,
+} from '@/lib/quizTypes'
 
 export default function ResultsPage() {
-  const router = useRouter()
-  const { data: session } = useSession()
-  const [results, setResults] = useState<any>(null)
-  const [careers, setCareers] = useState<any[]>([])
+  const { data: session, status } = useSession()
+  const [results, setResults] = useState<StoredQuizResults | null>(null)
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [bookmarked, setBookmarked] = useState<string[]>([])
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const persistTriggeredRef = useRef<string | null>(null)
+
+  const isAuthenticated = status === 'authenticated' && !!session?.user
+
+  // 1. Load quiz results from localStorage (or DB fallback for logged-in returning users)
+  useEffect(() => {
+    let active = true
+
+    async function loadResults() {
+      try {
+        const raw =
+          localStorage.getItem(QUIZ_RESULTS_KEY) ||
+          localStorage.getItem('quiz_results')
+        if (raw) {
+          const parsed = JSON.parse(raw) as StoredQuizResults
+          if (parsed && Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0) {
+            if (active) {
+              setResults(parsed)
+              setLoading(false)
+            }
+            return
+          }
+        }
+
+        // Fallback: if authenticated, load last saved results from Neon
+        if (status === 'authenticated') {
+          const res = await fetch('/api/user/results')
+          const data = await res.json()
+          if (active && data?.results?.recommendations?.length > 0) {
+            setResults(data.results)
+          }
+        }
+      } catch (err) {
+        console.error('Error loading results:', err)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    if (status !== 'loading') {
+      loadResults()
+    }
+
+    try {
+      const savedBookmarks = JSON.parse(
+        localStorage.getItem('bookmarked_careers') || '[]'
+      )
+      setBookmarked(Array.isArray(savedBookmarks) ? savedBookmarks : [])
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      active = false
+    }
+  }, [status])
+
+  // 2. Post-login persistence to Neon + single Resend Top-3 Email trigger
+  useEffect(() => {
+    if (!isAuthenticated || !results || !results.recommendations?.length) return
+
+    const userEmail = session?.user?.email?.trim().toLowerCase() || session?.user?.id || 'user'
+    const runId = results.quizRunId || 'default-run'
+    const guardKey = `12kb_persisted_${runId}_${userEmail}`
+
+    if (
+      results.persistedForEmail === userEmail ||
+      results.emailSentForEmail === userEmail ||
+      persistTriggeredRef.current === guardKey
+    ) {
+      return
+    }
+
+    try {
+      if (localStorage.getItem(guardKey) === '1') {
+        return
+      }
+    } catch {
+      // ignore
+    }
+
+    persistTriggeredRef.current = guardKey
+
+    let savedState: Partial<{ stream: string; selectedSectors: string[]; selectedTags: string[] }> = {}
+    try {
+      savedState = JSON.parse(localStorage.getItem(QUIZ_STATE_KEY) || '{}')
+    } catch {
+      // ignore
+    }
+
+    setEmailStatus('sending')
+
+    fetch('/api/quiz/persist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        stream: results.stream || savedState.stream || 'Any',
+        selectedSectors: results.selectedSectors?.length
+          ? results.selectedSectors
+          : savedState.selectedSectors || [],
+        selectedTags: results.selectedTags?.length
+          ? results.selectedTags
+          : savedState.selectedTags || [],
+        recommendations: results.recommendations.slice(0, 3),
+        sendEmail: true,
+      }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success) {
+          try {
+            localStorage.setItem(guardKey, '1')
+            const updated: StoredQuizResults = {
+              ...results,
+              persistedForEmail: userEmail,
+              emailSentForEmail: data.emailSent ? userEmail : results.emailSentForEmail,
+            }
+            localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated))
+            localStorage.setItem('quiz_results', JSON.stringify(updated))
+            setResults(updated)
+          } catch {
+            // ignore
+          }
+          setEmailStatus(data.emailSent ? 'sent' : 'idle')
+        } else {
+          setEmailStatus('idle')
+        }
+      })
+      .catch((err) => {
+        console.error('Persist error:', err)
+        setEmailStatus('idle')
+      })
+  }, [isAuthenticated, results, session])
 
   const handleExport = async () => {
     setExporting(true)
@@ -35,266 +176,453 @@ export default function ResultsPage() {
     setExporting(false)
   }
 
-  useEffect(() => {
-    const data = JSON.parse(localStorage.getItem('quiz_results') || 'null')
-    if (!data) {
-      router.push('/')
-      return
-    }
-    setResults(data)
-    
-    // Load bookmarks from localStorage
-    const saved = JSON.parse(localStorage.getItem('bookmarked_careers') || '[]')
-    setBookmarked(saved)
+  const toggleBookmark = async (careerId: string) => {
+    const isBookmarked = bookmarked.includes(careerId)
+    const updated = isBookmarked
+      ? bookmarked.filter((id) => id !== careerId)
+      : [...bookmarked, careerId]
+    setBookmarked(updated)
+    localStorage.setItem('bookmarked_careers', JSON.stringify(updated))
 
-    const fetchCareerDetails = async () => {
-      const ids = data.recommendations.map((r: any) => r.careerId)
-      try {
-        const res = await fetch(`/api/careers/batch`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids })
-        })
-        const careerData = await res.json()
-        setCareers(careerData)
-      } catch (error) {
-        console.error(error)
-      } finally {
-        setLoading(false)
-      }
+    if (session?.user?.id) {
+      await fetch('/api/user/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          careerId,
+          action: isBookmarked ? 'remove' : 'add',
+        }),
+      })
     }
-    fetchCareerDetails()
-  }, [])
+  }
 
-  if (loading) return null
+  const handleUnlockLogin = () => {
+    signIn('google', { callbackUrl: '/results' })
+  }
+
+  if (loading || status === 'loading') {
+    return (
+      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '4rem 1rem', textAlign: 'center' }}>
+        <p style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Loading your career matches...</p>
+      </div>
+    )
+  }
+
+  if (!results || !results.recommendations || results.recommendations.length === 0) {
+    return (
+      <div style={{ maxWidth: '640px', margin: '3rem auto', textAlign: 'center' }}>
+        <div className="glass-panel" style={{ padding: '3rem 2rem' }}>
+          <Sparkles size={40} style={{ color: 'var(--accent)', margin: '0 auto 1rem' }} />
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--primary)', marginBottom: '0.75rem' }}>
+            Ready to discover your Top 3 careers?
+          </h1>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '2rem', lineHeight: 1.6 }}>
+            Take our 3-step career finder to see personalized career matches, salary ranges, and step-by-step roadmaps.
+          </p>
+          <Link href="/quiz" className="btn-primary">
+            Start the 30-Second Quiz <ChevronRight size={18} />
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  const top3 = results.recommendations.slice(0, 3)
+  const card1 = top3[0]
+  const lockedCards = top3.slice(1)
+
+  const formatSalary = (c: RankedCareerMatch) => {
+    const range = `₹${c.salaryRangeMin}L – ₹${c.salaryRangeMax}L /yr`
+    if (c.avg_salary_lpa) {
+      return `₹${c.avg_salary_lpa}L avg · ${range}`
+    }
+    return range
+  }
+
+  const parseColleges = (raw?: string | null) => {
+    if (!raw || !raw.trim() || raw.toLowerCase().includes('no specific')) {
+      return []
+    }
+    return raw
+      .split(/[,|]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 5)
+  }
+
+  const renderMatchCard = (career: RankedCareerMatch, rankIndex: number, isPreviewLocked: boolean) => {
+    const isBookmarked = bookmarked.includes(career.careerId)
+    const stepsToShow = isAuthenticated
+      ? career.roadmapSteps || []
+      : (career.roadmapSteps || []).slice(0, 3)
+    const colleges = parseColleges(career.topColleges)
+
+    return (
+      <motion.article
+        key={career.careerId}
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: rankIndex * 0.08 }}
+        className="glass-panel"
+        style={{
+          padding: 0,
+          overflow: 'hidden',
+          borderTop: rankIndex === 0 ? '4px solid var(--accent)' : '1px solid var(--border)',
+        }}
+      >
+        <div style={{ padding: '1.5rem' }}>
+          {/* Top row: Rank & Match % */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  background: rankIndex === 0 ? 'var(--accent-badge-bg)' : 'var(--primary-badge-bg)',
+                  color: rankIndex === 0 ? 'var(--accent)' : 'var(--primary)',
+                  padding: '0.35rem 0.85rem',
+                  borderRadius: '9999px',
+                  fontSize: '0.8rem',
+                  fontWeight: 800,
+                }}
+              >
+                #{rankIndex + 1} {rankIndex === 0 ? 'Best-Fit Career' : 'Top Match'}
+              </span>
+              <span className="stream-badge">{career.sector}</span>
+            </div>
+
+            <div
+              style={{
+                background: 'var(--success)',
+                color: '#fff',
+                padding: '0.4rem 0.95rem',
+                borderRadius: '9999px',
+                fontSize: '0.88rem',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+            >
+              <Zap size={15} fill="white" aria-hidden="true" />
+              {career.matchScore}% Match
+            </div>
+          </div>
+
+          {/* Career Title & Salary */}
+          <h2 style={{ fontSize: 'clamp(1.35rem, 3vw, 1.65rem)', fontWeight: 800, color: 'var(--primary)', marginBottom: '0.45rem' }}>
+            {career.name}
+          </h2>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', marginBottom: '1.15rem', color: 'var(--text-muted)', fontSize: '0.92rem', fontWeight: 600 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-main)' }}>
+              <Briefcase size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+              {formatSalary(career)}
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+              <TrendingUp size={16} style={{ color: 'var(--success)' }} aria-hidden="true" />
+              {career.job_demand_trend || 'Strong'} Demand ({career.demand}/10)
+            </span>
+          </div>
+
+          {/* Match Reasons */}
+          {career.matchReasons?.length > 0 && (
+            <div style={{ background: 'var(--bg-offset)', border: '1px solid var(--border)', borderRadius: '14px', padding: '1rem 1.1rem', marginBottom: '1.25rem' }}>
+              <p style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
+                Why this fits you
+              </p>
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                {career.matchReasons.map((reason, rIdx) => (
+                  <li key={rIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.92rem', color: 'var(--text-main)', fontWeight: 500 }}>
+                    <CheckCircle2 size={16} style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }} aria-hidden="true" />
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Roadmap Steps (First 3 unlocked for Card #1, full roadmap when authenticated) */}
+          {stepsToShow.length > 0 && (
+            <div style={{ marginBottom: isAuthenticated && colleges.length > 0 ? '1.25rem' : '0' }}>
+              <p style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.65rem' }}>
+                <Map size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                {isAuthenticated ? 'Complete Step-by-Step Roadmap' : 'First 3 Roadmap Steps'}
+              </p>
+              <ol style={{ margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {stepsToShow.map((stepText, sIdx) => (
+                  <li key={sIdx} style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                    <span style={{ color: 'var(--text-main)' }}>{stepText}</span>
+                  </li>
+                ))}
+              </ol>
+
+              {!isAuthenticated && rankIndex === 0 && (career.roadmapSteps?.length || 0) > 3 && (
+                <p style={{ fontSize: '0.82rem', color: 'var(--accent)', fontWeight: 600, marginTop: '0.6rem' }}>
+                  + {(career.roadmapSteps?.length || 0) - 3} more roadmap steps &amp; top colleges unlock below
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Top Colleges (Unlocked for logged-in users) */}
+          {isAuthenticated && colleges.length > 0 && (
+            <div style={{ marginTop: '1.15rem', paddingTop: '1rem', borderTop: '1px solid var(--border)' }}>
+              <p style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.6rem' }}>
+                <GraduationCap size={16} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+                Top Colleges in India
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                {colleges.map((col, cIdx) => (
+                  <span
+                    key={cIdx}
+                    style={{
+                      background: 'var(--bg-offset)',
+                      border: '1px solid var(--border)',
+                      borderRadius: '8px',
+                      padding: '0.35rem 0.7rem',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      color: 'var(--text-main)',
+                    }}
+                  >
+                    {col}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Card Footer */}
+        <div
+          style={{
+            background: 'var(--bg-offset)',
+            padding: '1rem 1.5rem',
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+          }}
+        >
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            Degree: <strong style={{ color: 'var(--text-main)' }}>{career.degreeRequired || "Bachelor's"}</strong>
+          </span>
+
+          <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
+            {!isPreviewLocked && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => toggleBookmark(career.careerId)}
+                  style={{
+                    background: isBookmarked ? 'var(--primary-badge-bg)' : 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    padding: '0.55rem',
+                    borderRadius: '10px',
+                    color: isBookmarked ? 'var(--primary)' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                  }}
+                  aria-label={isBookmarked ? `Remove ${career.name} bookmark` : `Bookmark ${career.name}`}
+                >
+                  <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
+                </button>
+                <Link
+                  href={`/career/${career.slug || career.careerId}`}
+                  className="btn-primary"
+                  style={{ padding: '0.55rem 1.15rem', fontSize: '0.88rem', minHeight: '42px' }}
+                >
+                  Explore Full Career <ChevronRight size={16} aria-hidden="true" />
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </motion.article>
+    )
+  }
 
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-      <OnboardingProgress currentStep={5} totalSteps={5} />
+    <div style={{ maxWidth: '860px', margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
+        <div>
+          <p style={{ color: 'var(--accent)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', fontSize: '0.78rem', marginBottom: '0.3rem' }}>
+            Personalized Career Report · {STREAM_LABELS[results.stream] || results.stream}
+          </p>
+          <h1 style={{ fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', fontWeight: 800, color: 'var(--primary)', lineHeight: 1.2 }}>
+            Your Top 3 Career Matches
+          </h1>
+        </div>
 
-      <div style={{ marginTop: '2rem', marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <p style={{ color: 'var(--accent)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
-              Your Results Are Ready
-            </p>
-            <h1 style={{ fontSize: '1.8rem', fontWeight: '800', color: 'var(--primary)' }}>
-              My Top 10 Career Matches
-            </h1>
-          </div>
-          <div className="onboarding-footer" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button 
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {isAuthenticated && (
+            <button
+              type="button"
               onClick={handleExport}
               disabled={exporting}
-              className="btn-secondary" 
-              style={{ padding: '0.6rem 1.2rem', fontSize: '0.85rem' }}
+              className="btn-secondary"
+              style={{ padding: '0.55rem 1rem', fontSize: '0.85rem', minHeight: '42px' }}
             >
-              <Download size={16} style={{ marginRight: '6px' }} /> 
+              <Download size={16} style={{ marginRight: '6px' }} aria-hidden="true" />
               {exporting ? 'Generating...' : 'Download PDF'}
             </button>
-            <Link href="/onboarding/qualification" className="btn-primary" style={{ padding: '0.6rem 1.2rem', fontSize: '0.85rem' }}>
-              Retake Quiz
-            </Link>
-          </div>
+          )}
+          <Link
+            href="/quiz"
+            className="btn-secondary"
+            style={{ padding: '0.55rem 1rem', fontSize: '0.85rem', minHeight: '42px', gap: '0.4rem' }}
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+            Retake Quiz
+          </Link>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        {results.recommendations.map((rec: any, idx: number) => {
-          const career = careers.find(c => c.id === rec.careerId)
-          if (!career) return null
+      {/* Email status toast when unlocked */}
+      {isAuthenticated && emailStatus === 'sent' && session?.user?.email && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            padding: '0.85rem 1.1rem',
+            borderRadius: '14px',
+            background: 'var(--success-badge-bg)',
+            border: '1px solid var(--success)',
+            color: 'var(--text-main)',
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            marginBottom: '1.5rem',
+          }}
+        >
+          <Mail size={18} style={{ color: 'var(--success)', flexShrink: 0 }} aria-hidden="true" />
+          <span>
+            Your Top 3 career report, salaries, and top colleges have been emailed to{' '}
+            <strong>{session.user.email}</strong>.
+          </span>
+        </div>
+      )}
 
-          const isBookmarked = bookmarked.includes(career.id)
-          const toggleBookmark = async () => {
-            const updated = isBookmarked
-              ? bookmarked.filter(id => id !== career.id)
-              : [...bookmarked, career.id]
-            setBookmarked(updated)
-            localStorage.setItem('bookmarked_careers', JSON.stringify(updated))
-
-            if (session?.user?.id) {
-              await fetch('/api/user/bookmarks', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ careerId: career.id, action: isBookmarked ? 'remove' : 'add' })
-              })
-            }
-          }
-
-          return (
-            <motion.div
-              key={career.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.1 }}
-              className="glass-panel"
-              style={{ 
-                padding: '0', 
-                overflow: 'hidden', 
-                display: 'flex',
-                flexDirection: 'column'
-              }}
-            >
-            <div style={{ padding: '1.5rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                {/* Rank Badge */}
-                <div style={{ 
-                  width: '60px', height: '60px', 
-                  background: 'var(--bg-offset)', 
-                  borderRadius: '14px', 
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                  border: '1px solid var(--border)',
-                  flexShrink: 0
-                }}>
-                  <span style={{ fontSize: '0.65rem', fontWeight: '800', color: 'var(--text-muted)' }}>RANK</span>
-                  <span style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--primary)' }}>#{idx + 1}</span>
-                </div>
-
-                <div style={{ flex: '1', minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                    <h2 style={{ fontSize: '1.3rem', fontWeight: '800', color: 'var(--primary)' }}>
-                      {career.name}
-                    </h2>
-                    <div style={{ 
-                      background: 'var(--success)', 
-                      color: '#fff', 
-                      padding: '0.4rem 1rem', 
-                      borderRadius: '99px', 
-                      fontSize: '0.9rem', 
-                      fontWeight: '700',
-                      display: 'flex', alignItems: 'center', gap: '0.4rem'
-                    }}>
-                      <Zap size={16} fill="white" /> {rec.matchScore}% Match
-                    </div>
-                  </div>
-                  
-                  <p style={{ color: 'var(--text-main)', fontSize: '1.05rem', fontWeight: '500', marginBottom: '1rem', lineHeight: '1.6' }}>
-                    {rec.whyItFits}
-                  </p>
-
-                  <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
-                      <TrendingUp size={18} />
-                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>High Growth</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
-                      <Target size={18} />
-                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>{career.sector}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)' }}>
-                      <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>Stream: {career.stream}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Card Footer / Quick Info */}
-              <div style={{ 
-                background: 'var(--bg-offset)', 
-                padding: '1.5rem 2rem', 
-                borderTop: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '1.5rem'
-              }}>
-                <div style={{ display: 'flex', gap: '2rem' }}>
-                  <div>
-                    <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>SALARY RANGE</p>
-                    <p style={{ fontWeight: '700', color: 'var(--primary)' }}>₹{career.salaryRangeMin}L - ₹{career.salaryRangeMax}L /yr</p>
-                  </div>
-                  <div>
-                    <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>DIFFICULTY</p>
-                    <p style={{ fontWeight: '700', color: 'var(--primary)' }}>{career.difficulty}/10</p>
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <button 
-                    onClick={toggleBookmark}
-                    style={{ 
-                      background: isBookmarked ? 'var(--primary-badge-bg)' : 'transparent', 
-                      border: '1px solid var(--border)', 
-                      padding: '0.5rem', borderRadius: '10px', 
-                      color: isBookmarked ? 'var(--primary)' : 'var(--text-muted)',
-                      cursor: 'pointer'
-                    }}
-                    title={isBookmarked ? 'Remove bookmark' : 'Bookmark this career'}
-                  >
-                    <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
-                  </button>
-                  <Link href={`/career/${career.slug || career.id}`} className="btn-primary" style={{ padding: '0.5rem 1.2rem', fontSize: '0.85rem' }}>
-                    View Roadmap <ChevronRight size={16} />
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
-          )
-        })}
+      {/* Card #1 — 100% Unlocked for Everyone */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        {card1 && renderMatchCard(card1, 0, false)}
       </div>
 
-      {/* Hidden PDF Report Template */}
-      <div id="results-report" style={{ 
-        position: 'fixed', 
-        left: '-2000px', 
-        top: '0',
-        width: '794px', 
-        padding: '60px 40px',
-        background: '#ffffff',
-        color: '#000',
-        zIndex: -1,
-        pointerEvents: 'none',
-        display: 'block',
-        visibility: 'visible'
-      }}>
+      {/* Cards #2 & #3 — Unlocked for Authenticated Users, Blurred + Lock CTA for Guests */}
+      {lockedCards.length > 0 && (
+        isAuthenticated ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            {lockedCards.map((career, idx) => renderMatchCard(career, idx + 1, false))}
+          </div>
+        ) : (
+          <div className="results-locked-section">
+            <div className="results-blurred-content" aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {lockedCards.map((career, idx) => renderMatchCard(career, idx + 1, true))}
+            </div>
+
+            <div className="results-lock-overlay">
+              <div className="results-lock-card">
+                <div
+                  style={{
+                    width: '52px',
+                    height: '52px',
+                    borderRadius: '14px',
+                    background: 'var(--accent-badge-bg)',
+                    color: 'var(--accent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    margin: '0 auto 1rem',
+                  }}
+                  aria-hidden="true"
+                >
+                  <Lock size={24} />
+                </div>
+
+                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary)', lineHeight: 1.3, marginBottom: '0.6rem' }}>
+                  Unlock Your #2 &amp; #3 Matches, Top Colleges &amp; Full Step-by-Step Roadmap
+                </h2>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '1.4rem' }}>
+                  Sign in free with Google to reveal your remaining Top 3 matches, full career roadmaps, top Indian colleges, and get a copy sent straight to your inbox.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleUnlockLogin}
+                  className="btn-primary"
+                  style={{ width: '100%', padding: '0.9rem 1.5rem', fontSize: '0.98rem', gap: '0.65rem' }}
+                >
+                  <img
+                    src="https://authjs.dev/img/providers/google.svg"
+                    width="20"
+                    height="20"
+                    alt=""
+                    aria-hidden="true"
+                    style={{ background: '#fff', borderRadius: '50%', padding: '2px' }}
+                  />
+                  Unlock Free with Google
+                </button>
+
+                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.85rem' }}>
+                  Your quiz answers are saved automatically · Instant access
+                </p>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+
+      {/* Hidden PDF Report Template (Used when logged in) */}
+      <div
+        id="results-report"
+        style={{
+          position: 'fixed',
+          left: '-2000px',
+          top: '0',
+          width: '794px',
+          padding: '60px 40px',
+          background: '#ffffff',
+          color: '#000',
+          zIndex: -1,
+          pointerEvents: 'none',
+        }}
+      >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #1E3A5F', paddingBottom: '20px', marginBottom: '30px' }}>
           <div>
             <h1 style={{ color: '#1E3A5F', margin: 0 }}>12kebaad.in</h1>
-            <p style={{ margin: 0, opacity: 0.6 }}>Personalized Career Roadmap Report</p>
+            <p style={{ margin: 0, opacity: 0.6 }}>Top 3 Personalized Career Matches</p>
           </div>
           <div style={{ textAlign: 'right' }}>
             <p style={{ margin: 0, fontWeight: 'bold' }}>Date: {new Date().toLocaleDateString()}</p>
-            <p style={{ margin: 0 }}>Stream: {results?.stream || 'N/A'}</p>
+            <p style={{ margin: 0 }}>Stream: {STREAM_LABELS[results.stream] || results.stream}</p>
           </div>
         </div>
 
-        {results.recommendations.map((rec: any, idx: number) => {
-          const career = careers.find(c => c.id === rec.careerId)
-          if (!career) return null
-          return (
-            <div key={idx} className="career-pdf-block" style={{ marginBottom: '30px', borderBottom: '1px solid #eee', paddingBottom: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <h3 style={{ margin: 0 }}>{idx + 1}. {career.name}</h3>
-                <span style={{ fontWeight: 'bold', color: '#E8630A' }}>{rec.matchScore}% Match</span>
-              </div>
-              <p style={{ margin: '0 0 10px 0', fontSize: '14px' }}>{rec.whyItFits}</p>
-              
-              <div style={{ marginTop: '15px', marginBottom: '15px' }}>
-                <h4 style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#1E3A5F' }}>Roadmap:</h4>
-                <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '12px', lineHeight: '1.5' }}>
-                  {(career.roadmapSteps && career.roadmapSteps.length > 0 ? career.roadmapSteps : [
-                    "Complete Class 12 in " + career.stream + " stream",
-                    "Prepare for entrance exams like " + (career.entryExam || "CUET/Specific tests"),
-                    "Pursue a " + (career.degreeRequired || "Bachelor's degree") + " in a related field",
-                    "Build core skills like " + (career.keySkills?.join(", ") || "Technical/Soft skills"),
-                    "Apply for entry-level positions"
-                  ]).map((step: string, i: number) => (
-                    <li key={i} style={{ marginBottom: '5px' }}>{step}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div style={{ display: 'flex', gap: '20px', fontSize: '12px', color: '#666' }}>
-                <span>Salary: ₹{career.salaryRangeMin}L - ₹{career.salaryRangeMax}L</span>
-                <span>Sector: {career.sector}</span>
-              </div>
+        {top3.map((career, idx) => (
+          <div key={career.careerId} className="career-pdf-block" style={{ marginBottom: '28px', borderBottom: '1px solid #eee', paddingBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <h3 style={{ margin: 0 }}>{idx + 1}. {career.name}</h3>
+              <span style={{ fontWeight: 'bold', color: '#E8630A' }}>{career.matchScore}% Match</span>
             </div>
-          )
-        })}
-
-        <div style={{ marginTop: '50px', textAlign: 'center', borderTop: '1px solid #eee', paddingTop: '20px' }}>
-          <p style={{ margin: 0, fontSize: '12px' }}>This report was generated by 12kebaad.in - India's smartest career predictor.</p>
-        </div>
+            <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: '#333' }}>{formatSalary(career)}</p>
+            <p style={{ margin: '0 0 10px 0', fontSize: '13px' }}>{career.matchReasons?.join(' • ')}</p>
+            {career.roadmapSteps?.length > 0 && (
+              <ul style={{ margin: '8px 0', paddingLeft: '20px', fontSize: '12px', lineHeight: '1.5' }}>
+                {career.roadmapSteps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ul>
+            )}
+            {career.topColleges && (
+              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#555' }}>
+                <strong>Top Colleges:</strong> {career.topColleges}
+              </p>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   )

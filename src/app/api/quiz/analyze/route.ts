@@ -1,203 +1,312 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Career } from '@prisma/client'
 import prisma from '@/lib/prisma'
-import { generateAIResponse } from "@/lib/ai"
-import { getServerSession } from "next-auth"
-import { authOptions, getAuthenticatedUser } from "@/lib/auth"
-import { sendRecommendations, sendWelcomeEmail } from "@/lib/resend";
+import { STREAM_LABELS, WorkStylePreferences, RankedCareerMatch } from '@/lib/quizTypes'
+
+interface AnalyzeRequestBody {
+  stream?: string
+  selectedSectors?: string[]
+  selectedTags?: string[]
+  workStylePreferences?: WorkStylePreferences
+  // Legacy fallback fields
+  interests?: string[]
+  selections?: string[]
+}
+
+function buildMatchReasons(
+  career: Career,
+  userStream: string,
+  selectedSectors: string[],
+  selectedTags: string[],
+  prefs: WorkStylePreferences
+): string[] {
+  const streamText = STREAM_LABELS[userStream] || userStream || 'All Streams'
+  const matchedTags = (career.interestTags || []).filter((t: string) =>
+    selectedTags.includes(t)
+  )
+
+  // Reason 1: Stream + Tag / Sector overlap
+  let reason1 = ''
+  if (matchedTags.length > 0 && userStream && userStream !== 'Any') {
+    reason1 = `Matches your ${streamText} stream + ${matchedTags.slice(0, 2).join(' & ')} interests`
+  } else if (matchedTags.length > 0) {
+    reason1 = `Matches your ${career.sector} focus + ${matchedTags.slice(0, 2).join(' & ')} interests`
+  } else if (selectedSectors.includes(career.sector) && userStream && userStream !== 'Any') {
+    reason1 = `Aligns with your ${streamText} stream & ${career.sector} sector choice`
+  } else {
+    reason1 = `Strong ${career.sector} match compatible with ${streamText}`
+  }
+
+  // Reason 2: Concrete Step 3 Work-Style / Market Fit
+  const hasNoExam =
+    !career.entryExam ||
+    career.entryExam === 'Not Applicable' ||
+    career.entryExam === 'None'
+
+  let reason2 = ''
+  if (prefs.timeline === 'fast_entry' && career.years_to_first_job && career.years_to_first_job <= 4) {
+    reason2 = `Fits your ${career.years_to_first_job}-year timeline to first job`
+  } else if (prefs.timeline === 'long_study' && career.years_to_first_job && career.years_to_first_job >= 6) {
+    reason2 = `Matches your ${career.years_to_first_job}-year specialized study track`
+  } else if (
+    prefs.location === 'remote_yes' &&
+    (career.work_from_home_possible === 'Yes' || career.work_from_home_possible === 'Partial')
+  ) {
+    reason2 = `Offers ${career.work_from_home_possible === 'Yes' ? 'full remote' : 'hybrid/partial WFH'} work flexibility`
+  } else if (prefs.independence === 'self_emp_yes' && career.self_employment_possible === 'Yes') {
+    reason2 = 'Supports freelancing or starting your own practice'
+  } else if (prefs.exams === 'exam_no' && hasNoExam) {
+    reason2 = 'Merit & skill-based admission without heavy national entrance exams'
+  } else if (prefs.exams === 'exam_yes' && !hasNoExam) {
+    reason2 = `Structured competitive entry via ${career.entryExam}`
+  } else if (prefs.trajectory === 'trend_growing' && career.job_demand_trend === 'Growing') {
+    reason2 = `Fast-growing ${career.sector} demand (${career.demand}/10) & future scope`
+  } else if (prefs.location === 'remote_no' && career.work_from_home_possible === 'No') {
+    reason2 = `Hands-on ${career.sector.toLowerCase()} environment with ${career.demand}/10 demand`
+  } else {
+    reason2 = `${career.job_demand_trend || 'Strong'} demand (${career.demand}/10) with ${career.years_to_first_job || 4}-year entry path`
+  }
+
+  return [reason1, reason2]
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    const { selections, stream, interests, educationLevel, passionField } = await req.json()
+    const body = (await req.json()) as AnalyzeRequestBody
+    const rawStream = body.stream || 'Any'
+    const userStream = rawStream === 'NotSure' ? 'Any' : rawStream
+    const selectedSectors = Array.isArray(body.selectedSectors) ? body.selectedSectors : []
+    const selectedTags = Array.isArray(body.selectedTags)
+      ? body.selectedTags
+      : Array.isArray(body.interests)
+        ? body.interests
+        : []
+    const prefs: WorkStylePreferences = body.workStylePreferences || {}
 
-    // 1. Calculate frequency map of quiz choices
-    const freq: Record<string, number> = {}
-    selections.forEach((id: string) => {
-      freq[id] = (freq[id] || 0) + 1
-    })
-
-    // 2. Get quiz-selected careers (for context)
-    const quizCareerIds = Object.keys(freq).sort((a, b) => freq[b] - freq[a]).slice(0, 10)
-    const quizCareers = await prisma.career.findMany({
-      where: { id: { in: quizCareerIds } }
-    })
-
-    // 3. Get BROADER career pool from DB based on:
-    //    a) Matching stream (Science_PCM, Science_PCB, Commerce, Arts, Any)
-    //    b) Interest tags matching the user's selected interests
-    //    c) Passion field (music, entrepreneurship, dance, sports, art, etc.)
-    const streamFilters = stream && stream !== 'NotSure'
-      ? [stream, 'Any']
-      : undefined
-
-    const allRelevantCareers = await prisma.career.findMany({
-      where: {
-        AND: [
-          streamFilters ? { stream: { in: streamFilters } } : {},
-          interests && interests.length > 0
-            ? {
-                OR: [
-                  { interestTags: { hasSome: interests } },
-                  { career_cluster: { in: interests } },
-                  // Include passion field as career cluster match
-                  ...(passionField ? [{ career_cluster: { contains: passionField } }] : [])
-                ]
-              }
-            : {}
-        ]
-      },
-      take: 50 // Wider pool for AI to reason over
-    })
-
-    // 4. Merge quiz careers + broader pool (deduplicated)
-    const allCareerIds = new Set([
-      ...quizCareers.map(c => c.id),
-      ...allRelevantCareers.map(c => c.id)
-    ])
-    const mergedCareers = [
-      ...quizCareers,
-      ...allRelevantCareers.filter(c => !quizCareers.find(qc => qc.id === c.id))
-    ].slice(0, 40)
-
-    // 5. Prepare enriched AI Prompt with broader context
-    const prompt = `
-      You are an expert career counsellor for Indian students after Class 12.
-      Analyse ALL the student's data holistically and return their TOP 10 best-fit career recommendations.
-      
-      IMPORTANT RULE: You MUST recommend a diverse mix. At least 50% of your recommendations MUST BE careers that were NOT explicitly chosen in the quiz, but are highly relevant based on the student's interests, stream and passion field. Do not just regurgitate the quiz choices. Introduce them to new, lateral paths.
-      
-      Student Profile:
-      - Stream: ${stream}
-      - Education Level: ${educationLevel}
-      - Selected Interest Areas: ${interests.join(", ")}
-      - Passion / Field of Interest: ${passionField || "Not specified"}
-      - Quiz Choices (career IDs with frequency): ${JSON.stringify(freq)}
-      
-      Available Careers to Recommend From (${mergedCareers.length} options):
-      ${JSON.stringify(mergedCareers.map(c => ({ 
-        id: c.id, 
-        name: c.name,
-        stream: c.stream,
-        sector: c.sector,
-        description: c.description,
-        interestTags: c.interestTags,
-        career_cluster: c.career_cluster,
-        salary: `${c.salaryRangeMin}-${c.salaryRangeMax}L`,
-        demand: c.demand,
-        growth: c.growth,
-        avg_salary_lpa: c.avg_salary_lpa,
-        job_demand_trend: c.job_demand_trend,
-        work_from_home: c.work_from_home_possible,
-        self_employment: c.self_employment_possible,
-        years_to_first_job: c.years_to_first_job,
-        difficulty: c.difficulty
-      })))}
-      
-      Scoring Criteria (weigh each):
-      1. Passion field alignment (25%) — if passion field matches career cluster/sector, boost score significantly.
-      2. Interest tag overlap (25%) — more matching interest tags = higher score.
-      3. Stream compatibility (25%) — career must be accessible from student's stream.
-      4. Market demand & growth (15%) — prioritise high-demand, high-growth careers.
-      5. Discovery factor (10%) — Boost careers that match the profile but weren't in the explicit quiz choices to encourage discovery.
-
-      Return a JSON array of exactly 10 recommendations:
-      [{ 
-        "careerId": "string", 
-        "matchScore": 0-100, 
-        "whyItFits": "2-3 sentences explaining specifically why this fits THIS student's profile, interests and passion", 
-        "roadmapSummary": "Brief 1-sentence next step",
-        "confidenceLevel": "High|Medium|Exploratory",
-        "streamNote": "Optional: note if stream switch is needed"
-      }]
-      
-      Sort by matchScore descending. Return ONLY valid JSON, no markdown code fences.
-    `
-
-    let recommendations;
-    try {
-      const aiResponse = await generateAIResponse(prompt);
-      // Strip any markdown code fences if present
-      const cleanedJson = aiResponse
-        .replace(/```json\s*/gi, '')
-        .replace(/```\s*/g, '')
-        .trim()
-      recommendations = JSON.parse(cleanedJson)
-    } catch (aiError) {
-      console.error("AI Analysis Failed, using intelligent fallback:", aiError)
-      // Intelligent fallback: score by interest tag overlap + stream match
-      const scored = mergedCareers.map((c, idx) => {
-        const interestOverlap = c.interestTags.filter(tag => interests.includes(tag)).length
-        const streamMatch = !c.stream || c.stream === 'Any' || c.stream === stream ? 20 : 0
-        const quizBoost = freq[c.id] ? freq[c.id] * 5 : 0
-        const passionBoost = passionField && c.career_cluster?.toLowerCase().includes(passionField.toLowerCase()) ? 15 : 0
-        const score = Math.min(95, 50 + interestOverlap * 8 + streamMatch + quizBoost + passionBoost)
-        return {
-          careerId: c.id,
-          matchScore: score,
-          whyItFits: `Based on your interest in ${interests.slice(0, 3).join(', ')}, ${c.name} is a strong match for your profile.`,
-          roadmapSummary: "Complete your degree, gain certifications, and build a portfolio.",
-          confidenceLevel: score >= 80 ? "High" : score >= 65 ? "Medium" : "Exploratory"
-        }
-      })
-      recommendations = scored
-        .sort((a, b) => b.matchScore - a.matchScore)
-        .slice(0, 10)
-    }
-
-    // 6. Save to Database if user is logged in
-    let quizSessionId = null
-
-    if (session && recommendations.length > 0) {
-      try {
-        const dbUser = await getAuthenticatedUser(session)
-        if (dbUser) {
-          const validCareerIds = mergedCareers.map(c => c.id)
-          const validRecs = recommendations.filter((r: any) => validCareerIds.includes(r.careerId))
-          
-          const quizSession = await prisma.quizSession.create({
-            data: {
-              userId: dbUser.id,
-              stream: stream,
-              interests: interests,
-              results: {
-                create: validRecs.map((r: any, idx: number) => ({
-                  careerId: r.careerId,
-                  matchScore: r.matchScore || 0,
-                  matchReason: r.whyItFits || "High interest match.",
-                  rank: idx + 1
-                }))
-              }
-            }
-          })
-          quizSessionId = quizSession.id
-
-          // 7. Send automated email with top 5 recommendations
-          if (session.user?.email && validRecs.length > 0) {
-            const emailRecs = validRecs.slice(0, 5).map((r: any) => {
-              const career = mergedCareers.find(c => c.id === r.careerId)
-              return {
-                name: career?.name || "Career",
-                aiSummary: r.whyItFits || r.matchReason,
-                matchScore: r.matchScore || 0,
-                sector: career?.sector || "Other",
-                stream: career?.stream || "Any"
-              }
-            })
-            
-            // Fire and forget email to not block response
-            sendRecommendations(session.user.email, emailRecs).catch(err => 
-              console.error("Delayed Recommendations Email Error:", err)
-            )
+    // 1. Hard Stream Filter
+    const whereClause =
+      userStream && userStream !== 'Any'
+        ? {
+            OR: [{ stream: userStream }, { stream: 'Any' }],
           }
-        }
-      } catch (dbError) {
-        console.error("Failed to save quiz session:", dbError)
-      }
+        : {}
+
+    const candidates = await prisma.career.findMany({
+      where: whereClause,
+    })
+
+    if (candidates.length === 0) {
+      return NextResponse.json({
+        quizRunId: crypto.randomUUID(),
+        recommendations: [],
+      })
     }
 
-    return NextResponse.json({ recommendations, quizSessionId })
+    // 2. Score every eligible career
+    const tagCountMax = Math.max(selectedTags.length, 1)
+
+    const scored = candidates.map((career) => {
+      const careerTags = career.interestTags || []
+      const overlapCount = selectedTags.filter((t) => careerTags.includes(t)).length
+      const sectorMatch = selectedSectors.includes(career.sector) ? 1 : 0
+
+      // Base Tag Score + Secondary Sector Boost + subtle market quality signal
+      const baseScore =
+        20 +
+        overlapCount * 24 +
+        sectorMatch * 22 +
+        (career.demand + career.growth) * 0.5
+
+      // Step 3 Preference Multiplier
+      let multiplier = 1.0
+      let prefMatches = 0
+
+      // Timeline (years_to_first_job)
+      if (prefs.timeline === 'fast_entry' && career.years_to_first_job !== null) {
+        if (career.years_to_first_job <= 4) {
+          multiplier += 0.15
+          prefMatches++
+        } else if (career.years_to_first_job >= 6) {
+          multiplier -= 0.15
+        }
+      } else if (prefs.timeline === 'long_study' && career.years_to_first_job !== null) {
+        if (career.years_to_first_job >= 6) {
+          multiplier += 0.15
+          prefMatches++
+        } else if (career.years_to_first_job <= 4) {
+          multiplier -= 0.15
+        }
+      }
+
+      // Location (work_from_home_possible)
+      if (prefs.location === 'remote_yes') {
+        if (career.work_from_home_possible === 'Yes' || career.work_from_home_possible === 'Partial') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      } else if (prefs.location === 'remote_no') {
+        if (career.work_from_home_possible === 'No') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      }
+
+      // Independence (self_employment_possible)
+      if (prefs.independence === 'self_emp_yes') {
+        if (career.self_employment_possible === 'Yes') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      } else if (prefs.independence === 'self_emp_no') {
+        if (career.self_employment_possible === 'No') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      }
+
+      // Exams (entryExam)
+      const hasNoExam =
+        !career.entryExam ||
+        career.entryExam === 'Not Applicable' ||
+        career.entryExam === 'None'
+      if (prefs.exams === 'exam_no') {
+        if (hasNoExam) {
+          multiplier += 0.15
+          prefMatches++
+        }
+      } else if (prefs.exams === 'exam_yes') {
+        if (!hasNoExam) {
+          multiplier += 0.15
+          prefMatches++
+        }
+      }
+
+      // Work Nature (physical_demand)
+      if (prefs.workNature === 'physical_low') {
+        if (career.physical_demand === 'Low' || career.physical_demand === 'Medium') {
+          multiplier += 0.10
+          prefMatches++
+        }
+      } else if (prefs.workNature === 'physical_high') {
+        if (career.physical_demand === 'High') {
+          multiplier += 0.10
+          prefMatches++
+        }
+      }
+
+      // Trajectory (job_demand_trend)
+      if (prefs.trajectory === 'trend_growing') {
+        if (career.job_demand_trend === 'Growing') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      } else if (prefs.trajectory === 'trend_stable') {
+        if (career.job_demand_trend === 'Stable') {
+          multiplier += 0.15
+          prefMatches++
+        }
+      }
+
+      const finalScore = baseScore * Math.max(0.25, multiplier)
+
+      return {
+        career,
+        overlapCount,
+        sectorMatch,
+        prefMatches,
+        tagOverlapRatio: Math.min(1, overlapCount / Math.min(tagCountMax, 4)),
+        prefMatchRatio: prefMatches / 6,
+        finalScore,
+      }
+    })
+
+    // 3. Sort descending and pick Top 3
+    scored.sort((a, b) => {
+      if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore
+      if (b.overlapCount !== a.overlapCount) return b.overlapCount - a.overlapCount
+      return b.career.demand - a.career.demand
+    })
+
+    const top3 = scored.slice(0, 3)
+
+    // 4. Normalize Top 3 into realistic Match Percentage (86%–97%)
+    const topRaw = top3[0]?.finalScore || 1
+    const rank1Pct = Math.min(
+      97,
+      Math.max(
+        93,
+        Math.round(93 + top3[0].tagOverlapRatio * 2.5 + top3[0].prefMatchRatio * 1.5)
+      )
+    )
+
+    const recommendations: RankedCareerMatch[] = top3.map((item, idx) => {
+      let matchScore = rank1Pct
+      if (idx === 1) {
+        const rel = item.finalScore / topRaw
+        matchScore = Math.min(
+          rank1Pct - 1,
+          Math.max(89, Math.round(rank1Pct - 2 - (1 - rel) * 14))
+        )
+      } else if (idx === 2) {
+        const prevScore = Math.min(
+          rank1Pct - 1,
+          Math.max(89, Math.round(rank1Pct - 2 - (1 - top3[1].finalScore / topRaw) * 14))
+        )
+        const rel = item.finalScore / topRaw
+        matchScore = Math.min(
+          prevScore - 1,
+          Math.max(86, Math.round(prevScore - 2 - (1 - rel) * 12))
+        )
+      }
+
+      const matchReasons = buildMatchReasons(
+        item.career,
+        userStream,
+        selectedSectors,
+        selectedTags,
+        prefs
+      )
+
+      return {
+        careerId: item.career.id,
+        slug: item.career.slug || item.career.id,
+        name: item.career.name,
+        sector: item.career.sector,
+        stream: item.career.stream,
+        description: item.career.description,
+        matchScore,
+        matchReasons,
+        whyItFits: matchReasons.join(' • '),
+        avg_salary_lpa: item.career.avg_salary_lpa,
+        salaryRangeMin: item.career.salaryRangeMin,
+        salaryRangeMax: item.career.salaryRangeMax,
+        difficulty: item.career.difficulty,
+        demand: item.career.demand,
+        growth: item.career.growth,
+        entryExam: item.career.entryExam,
+        degreeRequired: item.career.degreeRequired,
+        topColleges: item.career.topColleges,
+        roadmapSteps: item.career.roadmapSteps || [],
+        keySkills: item.career.keySkills || [],
+        years_to_first_job: item.career.years_to_first_job,
+        work_from_home_possible: item.career.work_from_home_possible,
+        self_employment_possible: item.career.self_employment_possible,
+        physical_demand: item.career.physical_demand,
+        job_demand_trend: item.career.job_demand_trend,
+        gender_diversity_index: item.career.gender_diversity_index,
+      }
+    })
+
+    return NextResponse.json({
+      quizRunId: crypto.randomUUID(),
+      stream: userStream,
+      selectedSectors,
+      selectedTags,
+      workStylePreferences: prefs,
+      recommendations,
+    })
   } catch (error) {
-    console.error("Quiz Analysis Error:", error)
-    return NextResponse.json({ error: "Failed to analyze quiz" }, { status: 500 })
+    console.error('Quiz Analysis Error:', error)
+    return NextResponse.json({ error: 'Failed to analyze quiz' }, { status: 500 })
   }
 }

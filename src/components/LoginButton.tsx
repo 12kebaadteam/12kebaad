@@ -10,7 +10,7 @@ interface LoginButtonProps {
 
 export default function LoginButton({ callbackUrl, label }: LoginButtonProps) {
   const { data: session } = useSession()
-  const destination = callbackUrl || '/onboarding/qualification'
+  const destination = callbackUrl || '/quiz'
 
   if (session) {
     return (

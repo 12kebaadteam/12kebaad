@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import Link from 'next/link'
 import { ShieldCheck, HeartHandshake, Lightbulb, LineChart, Target, UserCheck } from 'lucide-react'
 
 export const metadata: Metadata = {
@@ -103,9 +104,9 @@ export default function ParentsPage() {
         <p style={{ color: 'var(--text-muted)', marginBottom: '2rem', maxWidth: '500px', margin: '0 auto 2rem' }}>
           Have your child take our 60-second assessment and uncover their potential.
         </p>
-        <a href="/onboarding/qualification" className="btn-primary" style={{ display: 'inline-block', padding: '1rem 2.5rem', fontSize: '1.1rem' }}>
+        <Link href="/quiz" className="btn-primary" style={{ display: 'inline-block', padding: '1rem 2.5rem', fontSize: '1.1rem' }}>
           Take the Assessment Now
-        </a>
+        </Link>
       </section>
     </div>
   )

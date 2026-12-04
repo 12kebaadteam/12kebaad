@@ -132,6 +132,125 @@ export async function sendRecommendations(email: string, recommendations: Recomm
   }
 }
 
+interface Top3CareerEmailItem {
+  name: string;
+  slug: string;
+  sector?: string;
+  stream?: string;
+  matchScore: number;
+  matchReasons: string[];
+  salaryRangeMin: number;
+  salaryRangeMax: number;
+  avg_salary_lpa?: number | null;
+  topColleges?: string | null;
+}
+
+export async function sendTop3CareerMatchesEmail(
+  email: string,
+  name: string,
+  matches: Top3CareerEmailItem[]
+) {
+  const appUrl = getAppUrl();
+
+  const cardsHtml = matches
+    .slice(0, 3)
+    .map((m, index) => {
+      const borderColor = index === 0 ? '#e8630a' : index === 1 ? '#1e3a8a' : '#2d9e6b';
+      const badgeBg = index === 0 ? '#ffedd5' : index === 1 ? '#e0e7ff' : '#dcfce7';
+      const badgeColor = index === 0 ? '#ea580c' : index === 1 ? '#1e40af' : '#166534';
+      const salaryText = m.avg_salary_lpa
+        ? `₹${m.avg_salary_lpa}L avg (₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr)`
+        : `₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr`;
+      const collegesText = m.topColleges && m.topColleges.trim()
+        ? m.topColleges
+        : 'Explore recommended Indian institutions on 12kebaad.in';
+      const reasonsHtml = (m.matchReasons || [])
+        .map(
+          (reason) =>
+            `<li style="margin: 0 0 4px 0; color: #334155; font-size: 13px; line-height: 1.5;">${reason}</li>`
+        )
+        .join('');
+      const careerUrl = `${appUrl}/career/${m.slug}`;
+
+      return `
+        <div style="background-color: #ffffff; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0; border-left: 5px solid ${borderColor}; margin-bottom: 18px;">
+          <table cellpadding="0" cellspacing="0" border="0" width="100%">
+            <tr>
+              <td valign="top" style="padding-bottom: 8px;">
+                <p style="margin: 0 0 4px 0; color: #64748b; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px;">
+                  Match #${index + 1} · ${m.sector || 'Career'}
+                </p>
+                <h3 style="margin: 0; color: #0f172a; font-size: 18px; font-weight: 800;">
+                  <a href="${careerUrl}" style="color: #1e3a5f; text-decoration: none;">${m.name}</a>
+                </h3>
+              </td>
+              <td valign="top" align="right" width="110" style="padding-bottom: 8px;">
+                <span style="background-color: ${badgeBg}; color: ${badgeColor}; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; display: inline-block; white-space: nowrap;">
+                  ${m.matchScore}% Match
+                </span>
+              </td>
+            </tr>
+          </table>
+
+          <p style="margin: 8px 0 10px 0; font-size: 13px; color: #0f172a; font-weight: 600;">
+            Salary Range: <span style="color: #1e3a5f;">${salaryText}</span>
+          </p>
+
+          ${reasonsHtml ? `<ul style="margin: 0 0 12px 0; padding-left: 18px;">${reasonsHtml}</ul>` : ''}
+
+          <div style="background-color: #f8fafc; border-radius: 8px; padding: 10px 12px; border: 1px solid #e2e8f0; margin-bottom: 14px;">
+            <p style="margin: 0 0 2px 0; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Top Colleges</p>
+            <p style="margin: 0; font-size: 13px; color: #334155; line-height: 1.5;">${collegesText}</p>
+          </div>
+
+          <a href="${careerUrl}" style="display: inline-block; padding: 9px 16px; background-color: #1e3a5f; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 13px; font-weight: 700;">
+            View Full Roadmap →
+          </a>
+        </div>
+      `;
+    })
+    .join('');
+
+  const emailHtml = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 620px; margin: 0 auto; padding: 0; background-color: #f8fafc; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0;">
+      <div style="background: linear-gradient(135deg, #1e3a5f 0%, #2c5282 100%); padding: 28px 24px; text-align: center; color: #ffffff;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 800;">Your Top 3 Career Matches Are Unlocked</h1>
+        <p style="margin: 8px 0 0 0; color: #cbd5e1; font-size: 14px;">
+          Hi ${name}, here is your personalized career report from 12kebaad.in
+        </p>
+      </div>
+
+      <div style="padding: 24px 20px;">
+        ${cardsHtml}
+
+        <div style="text-align: center; margin: 28px 0 18px 0;">
+          <a href="${appUrl}/results" style="display: inline-block; padding: 13px 28px; background-color: #e8630a; color: #ffffff; text-decoration: none; border-radius: 10px; font-size: 15px; font-weight: 700;">
+            Open Your Interactive Results →
+          </a>
+        </div>
+
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 20px; text-align: center; margin-top: 20px;">
+          <p style="margin: 0 0 2px 0; color: #1e3a5f; font-size: 15px; font-weight: 800;">Team 12kebaad.in</p>
+          <p style="margin: 0; color: #e8630a; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">India's Smartest Career Predictor</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    await resend.emails.send({
+      from: '12kebaad <noreply@welcome.12kebaad.in>',
+      to: email,
+      subject: 'Your Top 3 Career Matches, Salaries & Colleges | 12kebaad.in',
+      html: emailHtml,
+    });
+    return true;
+  } catch (error) {
+    console.error('Resend Top 3 Email Error:', error);
+    return false;
+  }
+}
+
 export async function sendWelcomeEmail(email: string, name: string) {
   const appUrl = getAppUrl();
   const welcomeImageUrl = `${appUrl}/welcome-card.jpg`;
@@ -196,7 +315,7 @@ export async function sendWelcomeEmail(email: string, name: string) {
 
         <!-- CTA Button -->
         <div style="text-align: center; margin-bottom: 32px;">
-          <a href="${appUrl}/onboarding/qualification" style="display: inline-block; padding: 14px 32px; background-color: #e8630a; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: bold; box-shadow: 0 4px 8px rgba(232, 99, 10, 0.25); font-family: Arial, sans-serif;">
+          <a href="${appUrl}/quiz" style="display: inline-block; padding: 14px 32px; background-color: #e8630a; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: bold; box-shadow: 0 4px 8px rgba(232, 99, 10, 0.25); font-family: Arial, sans-serif;">
             Start Your Career Quiz →
           </a>
         </div>

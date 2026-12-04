@@ -28,7 +28,6 @@ import {
 import Link from 'next/link'
 import FeedbackSection from '@/components/FeedbackSection'
 import CommentSection from '@/components/CommentSection'
-import ProgressiveLoginGate from '@/components/ProgressiveLoginGate'
 
 export default function CareerDetailClient({ initialCareer }: { initialCareer?: any }) {
   const { slug } = useParams()
@@ -58,8 +57,6 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
 
   return (
     <>
-      {/* Progressive login gate — fires at 65% scroll or on 2nd career page visit */}
-      <ProgressiveLoginGate />
       <div style={{ maxWidth: '900px', margin: '0 auto' }}>
       <Link href="/results" className="back-link">
         <ArrowLeft size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} /> Back to recommendations

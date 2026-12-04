@@ -54,7 +54,7 @@ export default function HomePage() {
             </p>
             
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link href="/onboarding/qualification" className="btn-primary" style={{ padding: '0.9rem 2.5rem' }}>
+              <Link href="/quiz" className="btn-primary" style={{ padding: '0.9rem 2.5rem' }}>
                 Start in 30 Seconds <ArrowRight size={20} />
               </Link>
               <Link href="/careers" className="btn-secondary" style={{ padding: '0.9rem 2rem' }}>
@@ -132,8 +132,8 @@ export default function HomePage() {
             }}>
               <Trophy size={26} />
             </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>2. Take the rapid quiz</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Pick between two careers across 20 quick rounds. Our engine analyzes your choices.</p>
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>2. Pick your work-style vibe</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Tap through 6 rapid binary cards on timeline, WFH, exams, and independence.</p>
           </motion.div>
 
           <motion.div className="glass-panel" whileHover={{ y: -6 }}>
@@ -146,8 +146,8 @@ export default function HomePage() {
             }}>
               <BookOpen size={26} />
             </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>3. Get your roadmap</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>See your top 10 matches with step-by-step guidance. <br/><br/><em>Methodology: We analyze 1,200+ careers against market data and your passions.</em></p>
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>3. Get your top 3 roadmap</h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>See your #1 career match immediately, plus top colleges and step-by-step roadmaps.</p>
           </motion.div>
         </div>
       </section>
@@ -358,7 +358,7 @@ export default function HomePage() {
           <p style={{ fontSize: '0.95rem', opacity: 0.9, maxWidth: '450px', margin: '0 auto 1.5rem auto' }}>
             Take control. Join 50,000+ students who stopped worrying and started building with 12kebaad.
           </p>
-          <Link href="/onboarding/qualification" className="btn-primary" style={{ padding: '0.9rem 3rem', fontSize: '1rem', background: 'white', color: 'var(--primary)' }}>
+          <Link href="/quiz" className="btn-primary" style={{ padding: '0.9rem 3rem', fontSize: '1rem', background: 'white', color: 'var(--primary)' }}>
             Start the Quiz Now
           </Link>
         </div>
