@@ -91,8 +91,10 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // 3. Send Top 3 Career Matches summary email via Resend if requested and user has an email
+    // 3. Send Top 3 Career Matches summary email via Resend if requested (non-blocking)
     let emailSent = false
+    let errorCode: 'RESEND_LIMIT_REACHED' | 'EMAIL_FAILED' | undefined
+
     if (body.sendEmail !== false && dbUser.email) {
       const emailPayload = validRecs.map((r) => {
         const dbCareer = validMap.get(r.careerId)!
@@ -110,17 +112,28 @@ export async function POST(req: NextRequest) {
         }
       })
 
-      emailSent = await sendTop3CareerMatchesEmail(
-        dbUser.email,
-        dbUser.name || 'Student',
-        emailPayload
-      )
+      try {
+        const emailResult = await sendTop3CareerMatchesEmail(
+          dbUser.email,
+          dbUser.name || 'Student',
+          emailPayload
+        )
+        emailSent = emailResult.sent
+        if (!emailResult.sent) {
+          errorCode = emailResult.errorCode || 'EMAIL_FAILED'
+        }
+      } catch (emailErr) {
+        console.error('Non-blocking Resend error in /api/quiz/persist:', emailErr)
+        emailSent = false
+        errorCode = 'EMAIL_FAILED'
+      }
     }
 
     return NextResponse.json({
       success: true,
       quizSessionId: quizSession.id,
       emailSent,
+      ...(errorCode ? { errorCode } : {}),
     })
   } catch (error) {
     console.error('Quiz Persist Error:', error)

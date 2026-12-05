@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
-  LayoutDashboard, Building2, Briefcase, 
-  UploadCloud, Users, LogOut, Menu, X, MessageSquare, ThumbsUp, Shield
+  LayoutDashboard, Building2, Briefcase, ClipboardList,
+  UploadCloud, Users, LogOut, Menu, X, MessageSquare, ThumbsUp, Shield, AlertTriangle
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 
@@ -13,20 +13,20 @@ const menuItems = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { name: "Careers", href: "/admin/careers", icon: Briefcase },
   { name: "Colleges", href: "/admin/colleges", icon: Building2 },
+  { name: "Entrance Tests", href: "/admin/exams", icon: ClipboardList },
   { name: "CSV Upload", href: "/admin/uploads", icon: UploadCloud },
   { name: "Users & Leads", href: "/admin/users", icon: Users },
   { name: "Comments", href: "/admin/comments", icon: MessageSquare },
   { name: "Feedback", href: "/admin/feedback", icon: ThumbsUp },
+  { name: "Error Screens", href: "/admin/error-states", icon: AlertTriangle },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  // Close sidebar on navigation (mobile)
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
+  const [sidebarPathname, setSidebarPathname] = useState<string | null>(null);
+  const sidebarOpen = sidebarPathname === pathname;
+  const toggleSidebar = () => setSidebarPathname((prev) => (prev === pathname ? null : pathname));
+  const closeSidebar = () => setSidebarPathname(null);
 
   return (
     <div className="admin-container">
@@ -38,7 +38,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <h2 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--primary)', letterSpacing: '-0.02em' }}>12kebaad Admin</h2>
         </div>
         <button 
-          onClick={() => setSidebarOpen(!sidebarOpen)} 
+          onClick={toggleSidebar} 
           style={{ background: 'var(--bg-offset)', border: 'none', color: 'var(--primary)', padding: '0.5rem', borderRadius: '8px', cursor: 'pointer' }}
           aria-label="Toggle Menu"
         >
@@ -50,7 +50,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {sidebarOpen && (
         <div 
           className="admin-sidebar-overlay" 
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
         />
       )}
 

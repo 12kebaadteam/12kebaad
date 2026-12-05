@@ -67,7 +67,7 @@ export default function ResultsPage() {
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [bookmarked, setBookmarked] = useState<string[]>([])
-  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'paused'>('idle')
   const [sharing, setSharing] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
   const persistTriggeredRef = useRef<string | null>(null)
@@ -193,14 +193,14 @@ export default function ResultsPage() {
           } catch {
             // ignore
           }
-          setEmailStatus(data.emailSent ? 'sent' : 'idle')
+          setEmailStatus(data.emailSent ? 'sent' : 'paused')
         } else {
-          setEmailStatus('idle')
+          setEmailStatus('paused')
         }
       })
       .catch((err) => {
         console.error('Persist error:', err)
-        setEmailStatus('idle')
+        setEmailStatus('paused')
       })
   }, [isAuthenticated, results, session])
 
@@ -665,6 +665,31 @@ export default function ResultsPage() {
           <span>
             Your Top 3 career report, salaries, and top colleges have been emailed to{' '}
             <strong>{session.user.email}</strong>.
+          </span>
+        </div>
+      )}
+
+      {isAuthenticated && emailStatus === 'paused' && (
+        <div
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.7rem',
+            padding: '0.9rem 1.15rem',
+            borderRadius: '14px',
+            background: 'rgba(255, 158, 100, 0.14)',
+            border: '1px solid rgba(255, 158, 100, 0.42)',
+            color: 'var(--text-main)',
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            lineHeight: 1.45,
+            marginBottom: '1.5rem',
+          }}
+        >
+          <Mail size={18} style={{ color: 'var(--accent)', flexShrink: 0 }} aria-hidden="true" />
+          <span>
+            Your Top 3 matches are unlocked below! Email summary delivery is temporarily paused due to high daily traffic—please bookmark or share your results now.
           </span>
         </div>
       )}

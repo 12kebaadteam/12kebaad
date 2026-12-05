@@ -50,7 +50,7 @@ export default function SearchBar({
           onChange={e => setQuery(e.target.value)}
           onFocus={() => setFocusState(true)}
           onBlur={() => setFocusState(false)}
-          placeholder="Search careers, colleges..."
+          placeholder="Search careers, colleges, exams..."
           className="search-field"
           aria-label="Search"
         />

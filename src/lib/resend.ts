@@ -146,11 +146,20 @@ interface Top3CareerEmailItem {
   topColleges?: string | null;
 }
 
+export type Top3EmailResult = {
+  sent: boolean
+  errorCode?: 'RESEND_LIMIT_REACHED' | 'EMAIL_FAILED'
+}
+
 export async function sendTop3CareerMatchesEmail(
   email: string,
   name: string,
   matches: Top3CareerEmailItem[]
-) {
+): Promise<Top3EmailResult> {
+  if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_dummy_fallback_key') {
+    return { sent: false, errorCode: 'EMAIL_FAILED' }
+  }
+
   const appUrl = getAppUrl();
 
   const cardsHtml = matches
@@ -237,16 +246,49 @@ export async function sendTop3CareerMatchesEmail(
   `;
 
   try {
-    await resend.emails.send({
+    const response = await resend.emails.send({
       from: '12kebaad <noreply@welcome.12kebaad.in>',
       to: email,
       subject: 'Your Top 3 Career Matches, Salaries & Colleges | 12kebaad.in',
       html: emailHtml,
     });
-    return true;
+
+    if (response?.error) {
+      const errObj = response.error as { statusCode?: number; name?: string; message?: string };
+      const msg = `${errObj.name || ''} ${errObj.message || ''}`.toLowerCase();
+      const isRateLimit =
+        errObj.statusCode === 429 ||
+        msg.includes('rate_limit') ||
+        msg.includes('daily') ||
+        msg.includes('quota') ||
+        msg.includes('limit') ||
+        msg.includes('429');
+
+      console.error('Resend Top 3 Email API Error:', response.error);
+      return {
+        sent: false,
+        errorCode: isRateLimit ? 'RESEND_LIMIT_REACHED' : 'EMAIL_FAILED',
+      };
+    }
+
+    return { sent: true };
   } catch (error) {
+    const errText = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+    const status = (error as { statusCode?: number; status?: number })?.statusCode ??
+      (error as { status?: number })?.status;
+    const isRateLimit =
+      status === 429 ||
+      errText.includes('429') ||
+      errText.includes('rate') ||
+      errText.includes('daily') ||
+      errText.includes('quota') ||
+      errText.includes('limit');
+
     console.error('Resend Top 3 Email Error:', error);
-    return false;
+    return {
+      sent: false,
+      errorCode: isRateLimit ? 'RESEND_LIMIT_REACHED' : 'EMAIL_FAILED',
+    };
   }
 }
 

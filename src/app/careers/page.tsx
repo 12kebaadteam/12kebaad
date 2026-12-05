@@ -7,7 +7,8 @@ export const revalidate = 0
 
 export const metadata: Metadata = {
   title: 'Explore Career Options & Roadmaps After Class 12 | 12kebaad',
-  description: 'Browse 365+ comprehensive career roadmaps across Science, Commerce, and Arts in India. Compare salaries, entrance exam requirements, required degrees, and top colleges.',
+  description:
+    'Browse 365+ comprehensive career roadmaps across Science, Commerce, and Arts in India. Compare salaries, entrance exam requirements, required degrees, and top colleges.',
   alternates: {
     canonical: 'https://12kebaad.in/careers',
   },
@@ -21,20 +22,21 @@ export const metadata: Metadata = {
 
 export default async function BrowseCareersPage() {
   const careers = await prisma.career.findMany({
-    orderBy: { salaryRangeMax: 'desc' },
+    orderBy: [{ demand: 'desc' }, { avg_salary_lpa: 'desc' }, { salaryRangeMax: 'desc' }],
   })
 
   const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    "name": "Career Options & Roadmaps After Class 12",
-    "description": "Comprehensive career directory with salary benchmarks, required entrance exams, and college pathways.",
-    "url": "https://12kebaad.in/careers",
-    "isPartOf": {
-      "@type": "WebSite",
-      "name": "12kebaad",
-      "url": "https://12kebaad.in"
-    }
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Career Options & Roadmaps After Class 12',
+    description:
+      'Comprehensive career directory with salary benchmarks, required entrance exams, and college pathways.',
+    url: 'https://12kebaad.in/careers',
+    isPartOf: {
+      '@type': 'WebSite',
+      name: '12kebaad',
+      url: 'https://12kebaad.in',
+    },
   }
 
   return (

@@ -1,26 +1,68 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  Search, 
-  Bookmark, 
-  TrendingUp, 
-  ArrowRight, 
-  Zap 
-} from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { Search, Bookmark, TrendingUp, ArrowRight, Zap, Clock } from 'lucide-react'
 
-const streams = ['Science_PCM', 'Science_PCB', 'Commerce', 'Arts', 'Any']
-const sectors = ['Tech', 'Healthcare', 'Business', 'Creative', 'Education', 'Law', 'Engineering', 'Other']
-const salaryRanges = ['Under ₹5L', '₹5L—₹15L', '₹15L—₹50L', '₹50L+']
+interface CareerItem {
+  id: string
+  slug: string
+  name: string
+  stream: string
+  sector: string
+  description: string
+  interestTags?: string[]
+  salaryRangeMin: number
+  salaryRangeMax: number
+  avg_salary_lpa?: number | null
+  demand: number
+  growth: number
+  difficulty: number
+  years_to_first_job?: number | null
+  entryExam?: string | null
+}
 
-export default function CareersClient({ initialCareers = [] }: { initialCareers?: any[] }) {
-  const [careers, setCareers] = useState<any[]>(initialCareers)
+const STREAM_TABS: { key: string; label: string }[] = [
+  { key: 'ALL', label: 'All' },
+  { key: 'Science_PCM', label: 'Science (PCM)' },
+  { key: 'Science_PCB', label: 'Science (PCB)' },
+  { key: 'Commerce', label: 'Commerce' },
+  { key: 'Arts', label: 'Arts' },
+  { key: 'Any', label: 'Any' },
+]
+
+const CORE_SECTORS = [
+  'Technology',
+  'Engineering',
+  'Science',
+  'Healthcare',
+  'Finance',
+  'Creative',
+  'Media',
+  'Education',
+  'Government',
+  'Agriculture',
+  'Sports',
+  'Other',
+]
+
+const STREAM_DISPLAY: Record<string, string> = {
+  Science_PCM: 'Science (PCM)',
+  Science_PCB: 'Science (PCB)',
+  Science_PCM_PCB: 'Science (PCM/PCB)',
+  Commerce: 'Commerce',
+  Arts: 'Arts',
+  Any: 'Any Stream',
+}
+
+type SortOption = 'demand' | 'salary' | 'fastest' | 'name'
+
+export default function CareersClient({ initialCareers = [] }: { initialCareers?: CareerItem[] }) {
+  const [careers, setCareers] = useState<CareerItem[]>(initialCareers)
   const [loading, setLoading] = useState(initialCareers.length === 0)
-  const [filterBy, setFilterBy] = useState('None')
-  const [activeFilter, setActiveFilter] = useState<string | null>(null)
-  const [sortBy, setSortBy] = useState('Salary')
+  const [activeStream, setActiveStream] = useState<string>('ALL')
+  const [selectedSector, setSelectedSector] = useState<string>('')
+  const [sortBy, setSortBy] = useState<SortOption>('demand')
   const [searchQuery, setSearchQuery] = useState('')
   const [bookmarkedCareers, setBookmarkedCareers] = useState<string[]>([])
 
@@ -31,11 +73,7 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
         try {
           const res = await fetch('/api/careers')
           const data = await res.json()
-          if (Array.isArray(data)) {
-            setCareers(data)
-          } else {
-            setCareers([])
-          }
+          setCareers(Array.isArray(data) ? data : [])
         } catch (error) {
           console.error(error)
         } finally {
@@ -46,87 +84,174 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
     } else {
       setCareers(initialCareers)
     }
-    
+
+    try {
+      const localSaved = JSON.parse(localStorage.getItem('bookmarked_careers') || '[]')
+      if (Array.isArray(localSaved)) {
+        setBookmarkedCareers(localSaved)
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const fetchBookmarks = async () => {
       try {
         const res = await fetch('/api/user/bookmarks')
+        if (!res.ok) return
         const data = await res.json()
-        if (data.bookmarks) {
-          setBookmarkedCareers(data.bookmarks)
+        if (Array.isArray(data.bookmarks)) {
+          setBookmarkedCareers((prev) => Array.from(new Set([...prev, ...data.bookmarks])))
         }
       } catch (e) {
-        console.error("Error fetching bookmarks:", e)
+        console.error('Error fetching bookmarks:', e)
       }
     }
 
     fetchBookmarks()
   }, [initialCareers])
 
-  const toggleBookmark = async (careerId: string) => {
+  const sectorOptions = useMemo(() => {
+    const extras = new Set<string>()
+    for (const c of careers) {
+      if (c.sector && !CORE_SECTORS.includes(c.sector)) {
+        extras.add(c.sector)
+      }
+    }
+    return [...CORE_SECTORS, ...Array.from(extras).sort()]
+  }, [careers])
+
+  const toggleBookmark = async (e: React.MouseEvent, careerId: string) => {
+    e.preventDefault()
+    e.stopPropagation()
+
     const isBookmarked = bookmarkedCareers.includes(careerId)
     const action = isBookmarked ? 'remove' : 'add'
-    
-    setBookmarkedCareers(prev => 
-      isBookmarked ? prev.filter(id => id !== careerId) : [...prev, careerId]
-    )
+    const next = isBookmarked
+      ? bookmarkedCareers.filter((id) => id !== careerId)
+      : [...bookmarkedCareers, careerId]
+
+    setBookmarkedCareers(next)
+    try {
+      localStorage.setItem('bookmarked_careers', JSON.stringify(next))
+    } catch {
+      // ignore
+    }
 
     try {
       await fetch('/api/user/bookmarks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ careerId, action })
+        body: JSON.stringify({ careerId, action }),
       })
-    } catch (e) {
-      console.error(e)
-      setBookmarkedCareers(prev => 
-        isBookmarked ? [...prev, careerId] : prev.filter(id => id !== careerId)
+    } catch (err) {
+      console.error(err)
+      setBookmarkedCareers((prev) =>
+        isBookmarked ? [...prev, careerId] : prev.filter((id) => id !== careerId)
       )
     }
   }
 
-  const filteredCareers = careers.filter(c => {
-    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          c.description.toLowerCase().includes(searchQuery.toLowerCase())
-    
-    if (filterBy === 'Stream' && activeFilter) return matchesSearch && c.stream === activeFilter
-    if (filterBy === 'Sector' && activeFilter) return matchesSearch && c.sector === activeFilter
-    if (filterBy === 'Salary' && activeFilter) {
-      if (activeFilter === 'Under ₹5L') return matchesSearch && c.salaryRangeMax < 5
-      if (activeFilter === '₹5L—₹15L') return matchesSearch && c.salaryRangeMax >= 5 && c.salaryRangeMin <= 15
-      if (activeFilter === '₹15L—₹50L') return matchesSearch && c.salaryRangeMax >= 15 && c.salaryRangeMin <= 50
-      if (activeFilter === '₹50L+') return matchesSearch && c.salaryRangeMax >= 50
-    }
-    
-    return matchesSearch
-  }).sort((a, b) => {
-    if (sortBy === 'Salary') return b.salaryRangeMax - a.salaryRangeMax
-    if (sortBy === 'Demand') return b.demand - a.demand
-    if (sortBy === 'Growth') return b.growth - a.growth
-    if (sortBy === 'Difficulty') return a.difficulty - b.difficulty
-    return 0
-  })
+  const filteredCareers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+
+    return careers
+      .filter((c) => {
+        if (activeStream !== 'ALL') {
+          if (activeStream === 'Science_PCM') {
+            if (c.stream !== 'Science_PCM' && c.stream !== 'Science_PCM_PCB') return false
+          } else if (activeStream === 'Science_PCB') {
+            if (c.stream !== 'Science_PCB' && c.stream !== 'Science_PCM_PCB') return false
+          } else if (c.stream !== activeStream) {
+            return false
+          }
+        }
+
+        if (selectedSector && c.sector !== selectedSector) {
+          return false
+        }
+
+        if (q) {
+          const tagsText = Array.isArray(c.interestTags) ? c.interestTags.join(' ') : ''
+          const haystack =
+            `${c.name} ${c.sector} ${c.stream} ${tagsText} ${c.entryExam || ''} ${c.description || ''}`.toLowerCase()
+          if (!haystack.includes(q)) return false
+        }
+
+        return true
+      })
+      .sort((a, b) => {
+        if (sortBy === 'demand') {
+          const demandDiff = (b.demand ?? 0) - (a.demand ?? 0)
+          if (demandDiff !== 0) return demandDiff
+          const avgA = a.avg_salary_lpa ?? a.salaryRangeMax ?? 0
+          const avgB = b.avg_salary_lpa ?? b.salaryRangeMax ?? 0
+          return avgB - avgA
+        }
+        if (sortBy === 'salary') {
+          const avgA = a.avg_salary_lpa ?? a.salaryRangeMax ?? 0
+          const avgB = b.avg_salary_lpa ?? b.salaryRangeMax ?? 0
+          if (avgB !== avgA) return avgB - avgA
+          return (b.salaryRangeMax ?? 0) - (a.salaryRangeMax ?? 0)
+        }
+        if (sortBy === 'fastest') {
+          const yrsA = a.years_to_first_job ?? 99
+          const yrsB = b.years_to_first_job ?? 99
+          if (yrsA !== yrsB) return yrsA - yrsB
+          return (b.demand ?? 0) - (a.demand ?? 0)
+        }
+        return a.name.localeCompare(b.name)
+      })
+  }, [careers, activeStream, selectedSector, sortBy, searchQuery])
 
   return (
-    <div className="main-content">
-      <div style={{ marginBottom: '3rem' }}>
-        <h1 style={{ fontSize: '3rem', fontWeight: '800', color: 'var(--primary)', marginBottom: '1rem', lineHeight: '1.2' }}>
+    <div className="animate-fade-in" style={{ maxWidth: '1160px', margin: '0 auto' }}>
+      {/* Header */}
+      <div style={{ marginBottom: '1.75rem' }}>
+        <h1
+          style={{
+            fontSize: 'clamp(1.85rem, 4vw, 2.5rem)',
+            fontWeight: 800,
+            color: 'var(--primary)',
+            letterSpacing: '-0.03em',
+            lineHeight: 1.15,
+          }}
+        >
           Explore Career Roadmaps
         </h1>
-        <p style={{ fontSize: '1.15rem', color: 'var(--text-muted)' }}>
-          Detailed salary insights, eligibility, required entrance exams, and college pathways for {careers.length}+ careers after Class 12.
+        <p style={{ color: 'var(--text-muted)', marginTop: '0.45rem', fontSize: '0.98rem', maxWidth: '720px' }}>
+          Detailed salary insights, eligibility, required entrance exams, and college pathways for {careers.length || '365+'}{' '}
+          careers after Class 12.
         </p>
       </div>
 
-      {/* Filters Section */}
-      <div className="glass-panel career-filters-panel">
-        <div className="career-filters-container">
-          
-          {/* Search */}
-          <div className="career-search-box">
+      {/* Unified Filter Bar (matching /exams) */}
+      <div className="exam-controls-panel">
+        {/* Stream Pill Tabs */}
+        <div className="exam-tabs" role="tablist" aria-label="Filter careers by stream">
+          {STREAM_TABS.map((tab) => {
+            const isActive = activeStream === tab.key
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveStream(tab.key)}
+                className={`exam-tab ${isActive ? 'active' : ''}`}
+              >
+                {tab.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Search + Sector Dropdown + Sort Dropdown */}
+        <div className="exam-filters-row">
+          <div className="career-search-box" style={{ flex: '1 1 260px' }}>
             <Search className="career-search-icon" size={18} aria-hidden="true" />
-            <input 
-              type="text" 
-              placeholder="Search careers by name or keywords..."
+            <input
+              type="text"
+              placeholder="Search careers by name, skill, or keyword..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="career-search-input"
@@ -134,124 +259,139 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
             />
           </div>
 
-          {/* Filter Type */}
-          <div className="career-filter-group">
-            <span className="career-filter-label">FILTER BY:</span>
-            <div className="career-filter-buttons">
-              {['None', 'Stream', 'Sector', 'Salary'].map(f => (
-                <button
-                  key={f}
-                  onClick={() => { setFilterBy(f); setActiveFilter(null); }}
-                  className={`career-filter-btn ${filterBy === f ? 'active' : ''}`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Sort By */}
-          <div className="career-sort-group">
-            <span className="career-filter-label">SORT BY:</span>
-            <select 
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="career-sort-select"
-            >
-              <option>Salary</option>
-              <option>Demand</option>
-              <option>Growth</option>
-              <option>Difficulty</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Sub-filters (Dynamic) */}
-        <AnimatePresence>
-          {filterBy !== 'None' && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="career-subfilters-row"
-            >
-              {(filterBy === 'Stream' ? streams : filterBy === 'Sector' ? sectors : salaryRanges).map(sub => (
-                <button
-                  key={sub}
-                  onClick={() => setActiveFilter(sub)}
-                  className={`career-subfilter-btn ${activeFilter === sub ? 'active' : ''}`}
-                >
-                  {sub}
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-
-      {/* Careers Grid */}
-      <div className="grid-cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
-        {loading ? (
-          <p>Loading careers...</p>
-        ) : filteredCareers.map((career, idx) => (
-          <motion.div
-            key={career.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(idx * 0.02, 0.5) }}
-            className="glass-panel"
-            style={{ 
-              padding: '2rem', 
-              display: 'flex', 
-              flexDirection: 'column', 
-              justifyContent: 'space-between' 
-            }}
+          <select
+            value={selectedSector}
+            onChange={(e) => setSelectedSector(e.target.value)}
+            className="form-control exam-stream-select"
+            aria-label="Filter careers by sector"
           >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
-                <span style={{ 
-                  background: 'var(--primary-badge-bg)', 
-                  color: 'var(--primary)', 
-                  padding: '0.4rem 0.8rem', 
-                  borderRadius: '8px', 
-                  fontSize: '0.75rem', 
-                  fontWeight: '700' 
-                }}>
-                  {career.stream}
-                </span>
-                <button 
-                  onClick={() => toggleBookmark(career.id)}
-                  style={{ background: 'none', border: 'none', color: bookmarkedCareers.includes(career.id) ? 'var(--accent)' : 'var(--text-muted)', cursor: 'pointer' }}
-                  aria-label={`Bookmark ${career.name}`}
-                >
-                  <Bookmark size={20} fill={bookmarkedCareers.includes(career.id) ? 'currentColor' : 'none'} />
-                </button>
-              </div>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: '800', color: 'var(--primary)', marginBottom: '0.75rem' }}>
-                {career.name}
-              </h2>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.6', marginBottom: '1.5rem', minHeight: '3rem' }}>
-                {(career.description || '').length > 110
-                  ? `${(career.description || '').substring(0, 110)}...`
-                  : (career.description || '')}
-              </p>
-              
-              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '2rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-main)', fontWeight: '700', fontSize: '0.85rem' }}>
-                  <TrendingUp size={16} style={{ color: 'var(--success)' }} /> ₹{career.salaryRangeMax}L+ Max
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-main)', fontWeight: '700', fontSize: '0.85rem' }}>
-                  <Zap size={16} style={{ color: 'var(--accent)' }} /> {career.demand}/10 Demand
-                </div>
-              </div>
-            </div>
+            <option value="">All Sectors</option>
+            {sectorOptions.map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}
+              </option>
+            ))}
+          </select>
 
-            <Link href={`/career/${career.slug || career.id}`} className="btn-secondary" style={{ width: '100%', padding: '0.75rem', fontSize: '0.9rem', textAlign: 'center' }}>
-              View Career Roadmap <ArrowRight size={16} style={{ marginLeft: '6px', verticalAlign: 'middle' }} />
-            </Link>
-          </motion.div>
-        ))}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="form-control exam-stream-select"
+            aria-label="Sort careers"
+          >
+            <option value="demand">Sort: Most In-Demand</option>
+            <option value="salary">Sort: Avg Salary (High → Low)</option>
+            <option value="fastest">Sort: Fastest Entry (Years)</option>
+            <option value="name">Sort: Name A→Z</option>
+          </select>
+        </div>
       </div>
+
+      {/* Count */}
+      <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem', fontWeight: 600, marginBottom: '1.25rem' }}>
+        Showing <strong style={{ color: 'var(--text-main)' }}>{filteredCareers.length}</strong>{' '}
+        {filteredCareers.length === 1 ? 'career' : 'careers'}
+      </p>
+
+      {/* Cards Grid */}
+      {loading ? (
+        <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem' }}>
+          <p style={{ color: 'var(--text-muted)' }}>Loading careers...</p>
+        </div>
+      ) : filteredCareers.length === 0 ? (
+        <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
+          <p style={{ color: 'var(--text-main)', fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.4rem' }}>
+            No matching careers found
+          </p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.25rem' }}>
+            Try switching the stream tab or clearing your sector and search filters.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveStream('ALL')
+              setSelectedSector('')
+              setSearchQuery('')
+            }}
+            className="btn-primary"
+          >
+            Reset Filters
+          </button>
+        </div>
+      ) : (
+        <div className="exam-grid">
+          {filteredCareers.map((career) => {
+            const isBookmarked = bookmarkedCareers.includes(career.id)
+            return (
+              <Link
+                key={career.id}
+                href={`/career/${career.slug || career.id}`}
+                className="exam-card h-full justify-between"
+              >
+                <div className="exam-card-body">
+                  {/* Top Row: Stream Badge + Bookmark Button */}
+                  <div className="exam-card-top">
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span className="exam-level-badge exam-level-badge--pro">
+                        {STREAM_DISPLAY[career.stream] || career.stream}
+                      </span>
+                      <span className="exam-level-badge exam-level-badge--pg">{career.sector}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => toggleBookmark(e, career.id)}
+                      className="dir-bookmark-btn"
+                      style={{
+                        color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)',
+                      }}
+                      aria-label={isBookmarked ? `Remove ${career.name} bookmark` : `Bookmark ${career.name}`}
+                    >
+                      <Bookmark size={18} fill={isBookmarked ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
+
+                  {/* Title */}
+                  <h2 className="exam-card-title">{career.name}</h2>
+
+                  {/* Stat Chips */}
+                  <div className="dir-metrics-row">
+                    <span className="dir-metric-chip dir-metric-chip--amber">
+                      <TrendingUp size={13} aria-hidden="true" />
+                      {career.avg_salary_lpa
+                        ? `₹${career.avg_salary_lpa}L avg`
+                        : `₹${career.salaryRangeMin}–${career.salaryRangeMax}L`}
+                    </span>
+                    <span className="dir-metric-chip dir-metric-chip--blue">
+                      <Zap size={13} aria-hidden="true" />
+                      {career.demand}/10 Demand
+                    </span>
+                    {career.years_to_first_job ? (
+                      <span className="dir-metric-chip">
+                        <Clock size={13} aria-hidden="true" />
+                        {career.years_to_first_job}y
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Description */}
+                  {career.description && (
+                    <p className="exam-card-overview">{career.description}</p>
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="exam-card-footer">
+                  <span className="exam-card-cta">
+                    View Career Roadmap
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </span>
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
