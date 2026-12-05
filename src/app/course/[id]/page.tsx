@@ -173,7 +173,6 @@ export default async function CourseDetailPage({
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '3rem' }}>
         <Link href="/courses" className="btn-secondary">← All Courses</Link>
-        <Link href="/update-profile" className="btn-secondary">Change State / Stream</Link>
       </div>
     </div>
   )

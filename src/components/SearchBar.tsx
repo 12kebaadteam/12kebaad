@@ -3,12 +3,21 @@ import { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search as SearchIcon, X } from 'lucide-react'
 
-export default function SearchBar() {
+export default function SearchBar({
+  onFocusChange,
+}: {
+  onFocusChange?: (focused: boolean) => void
+}) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
+
+  const setFocusState = (next: boolean) => {
+    setFocused(next)
+    onFocusChange?.(next)
+  }
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -26,7 +35,7 @@ export default function SearchBar() {
     if (!query.trim()) return
     router.push(`/search?q=${encodeURIComponent(query.trim())}`)
     setQuery('')
-    setFocused(false)
+    setFocusState(false)
     inputRef.current?.blur()
   }
 
@@ -39,8 +48,8 @@ export default function SearchBar() {
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onFocus={() => setFocusState(true)}
+          onBlur={() => setFocusState(false)}
           placeholder="Search careers, colleges..."
           className="search-field"
           aria-label="Search"

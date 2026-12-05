@@ -93,7 +93,6 @@ export default async function ProfessionalCourseDetailPage({
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '2rem' }}>
         <Link href="/professional-courses" className="btn-secondary">← Back to Listing</Link>
-        <Link href="/update-profile" className="btn-secondary">Change State / Stream</Link>
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next'
 import { prisma } from '@/lib/prisma'
+import { toExamSlug } from '@/lib/examUtils'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://12kebaad.in'
@@ -7,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Fetch dynamic records
   const colleges = await prisma.college.findMany({ select: { id: true, createdAt: true } })
   const careers = await prisma.career.findMany({ select: { id: true, slug: true, createdAt: true } })
-  const entranceTests = await prisma.entranceTest.findMany({ select: { id: true } })
+  const entranceTests = await prisma.entranceTest.findMany({ select: { id: true, name: true } })
   const courses = await prisma.course.findMany({ select: { id: true } })
   const professionalCourses = await prisma.professionalCourse.findMany({ select: { id: true } })
 
@@ -23,7 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/courses-after-12th-commerce',
     '/courses-after-12th-science',
     '/high-salary-courses-after-12th',
-    '/compare-careers',
+    '/compare',
     '/parents',
     '/about',
     '/terms',
@@ -31,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]
 
   // Add directory pages only if they contain actual data
-  if (entranceTests.length > 0) mainRoutes.push('/entrance-tests')
+  if (entranceTests.length > 0) mainRoutes.push('/exams')
   if (professionalCourses.length > 0) mainRoutes.push('/professional-courses')
 
   const now = new Date()
@@ -62,7 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }))
 
   const testRoutes = entranceTests.map(t => ({
-    url: `${baseUrl}/entrance-test/${t.id}`,
+    url: `${baseUrl}/exams/${toExamSlug(t.name) || t.id}`,
     lastModified: now,
     changeFrequency: 'monthly' as const,
     priority: 0.7,

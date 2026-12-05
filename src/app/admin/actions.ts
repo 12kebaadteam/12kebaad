@@ -72,7 +72,7 @@ export async function uploadTestsCSV(formData: FormData) {
     })
   }
   revalidatePath('/admin')
-  revalidatePath('/entrance-tests')
+  revalidatePath('/exams')
   redirect('/admin')
 }
 
@@ -238,6 +238,6 @@ export async function deleteAllEntranceTests() {
   await checkAdmin()
   await prisma.entranceTest.deleteMany({})
   revalidatePath('/admin')
-  revalidatePath('/entrance-tests')
+  revalidatePath('/exams')
   redirect('/admin?tab=tests')
 }

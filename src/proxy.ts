@@ -8,7 +8,6 @@ export function proxy(request: NextRequest) {
   const protectedPrefixes = [
     '/recommendations',
     '/bookmarks',
-    '/update-profile',
   ]
 
   // Check if current path matches any private route exactly or as a sub-path

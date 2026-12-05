@@ -25,6 +25,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { exportToPDF } from '@/lib/pdfExport'
+import { generateCareerStoryImage } from '@/lib/generateShareCard'
 import {
   QUIZ_RESULTS_KEY,
   QUIZ_STATE_KEY,
@@ -67,6 +68,7 @@ export default function ResultsPage() {
   const [exporting, setExporting] = useState(false)
   const [bookmarked, setBookmarked] = useState<string[]>([])
   const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const [sharing, setSharing] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
   const persistTriggeredRef = useRef<string | null>(null)
 
@@ -234,33 +236,58 @@ export default function ResultsPage() {
   }
 
   const handleShareResult = async (topCareer: RankedCareerMatch) => {
-    const shareText = `I just took the 60-second career test on 12kebaad.in and got ${topCareer.name} (${topCareer.matchScore}% match)! Find yours:`
+    if (sharing) return
+    setSharing(true)
     const shareUrl = 'https://12kebaad.in/quiz'
 
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: 'My 12kebaad Career Match',
-          text: shareText,
-          url: shareUrl,
-        })
-      } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return
-        }
-        console.error('Share failed:', err)
-      }
-      return
-    }
+    try {
+      const file = await generateCareerStoryImage({
+        ...topCareer,
+        matchPercentage: topCareer.matchScore,
+      })
 
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`)
-        setCopiedShare(true)
-        setTimeout(() => setCopiedShare(false), 2500)
-      } catch (err) {
-        console.error('Clipboard copy failed:', err)
+      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'My 12kebaad Career Match',
+            text: 'Find your career in 60s at https://12kebaad.in/quiz',
+          })
+          return
+        } catch (err) {
+          if (err instanceof Error && err.name === 'AbortError') {
+            return
+          }
+          // Fall through to PNG download + link copy fallback
+        }
       }
+
+      const objectUrl = URL.createObjectURL(file)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = '12kebaad-career-match.png'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(shareUrl)
+        } catch {
+          // ignore clipboard errors
+        }
+      }
+
+      setCopiedShare(true)
+      setTimeout(() => setCopiedShare(false), 3000)
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return
+      }
+      console.error('Share failed:', err)
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -500,6 +527,7 @@ export default function ResultsPage() {
                     <button
                       type="button"
                       onClick={() => handleShareResult(career)}
+                      disabled={sharing}
                       className="btn-secondary"
                       style={{
                         padding: '0.55rem 0.95rem',
@@ -509,7 +537,7 @@ export default function ResultsPage() {
                       }}
                     >
                       <Share2 size={15} aria-hidden="true" />
-                      Share Result
+                      {sharing ? 'Creating Story...' : 'Share Result'}
                     </button>
                     {copiedShare && (
                       <span
@@ -528,7 +556,7 @@ export default function ResultsPage() {
                         }}
                       >
                         <Check size={13} aria-hidden="true" />
-                        Link copied!
+                        Story saved &amp; link copied!
                       </span>
                     )}
                   </div>

@@ -142,7 +142,6 @@ export default async function CollegeDetailPage({
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
         <Link href="/colleges" className="btn-secondary">← All Colleges</Link>
-        <Link href="/update-profile" className="btn-secondary">Change State / Stream</Link>
       </div>
     </div>
   )

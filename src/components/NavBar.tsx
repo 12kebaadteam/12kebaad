@@ -1,44 +1,79 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
-import { LogOut, Menu, X } from 'lucide-react'
+import { LogOut, Menu, X, Sparkles } from 'lucide-react'
 import SearchBar from './SearchBar'
 
 export default function NavBar() {
   const pathname = usePathname()
   const { data: session } = useSession()
   const [scrolled, setScrolled] = useState(false)
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  const [menuPathname, setMenuPathname] = useState<string | null>(null)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const lastScrollYRef = useRef(0)
+
+  const isMenuOpen = menuPathname === pathname
+  const toggleMenu = () => setMenuPathname((prev) => (prev === pathname ? null : pathname))
+  const closeMenu = () => setMenuPathname(null)
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20)
+    let rafId: number | null = null
+    lastScrollYRef.current = window.scrollY
+
+    const updateNavOnScroll = () => {
+      rafId = null
+      const currentY = window.scrollY
+      setScrolled(currentY > 20)
+
+      if (isMenuOpen || isSearchOpen || currentY <= 80) {
+        setHidden(false)
+        lastScrollYRef.current = currentY
+        return
+      }
+
+      const delta = currentY - lastScrollYRef.current
+      if (Math.abs(delta) >= 10) {
+        setHidden(delta > 0)
+        lastScrollYRef.current = currentY
+      }
     }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
 
-  // Close menu when route changes
-  useEffect(() => {
-    setIsMenuOpen(false)
-  }, [pathname])
+    const handleScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateNavOnScroll)
+      }
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+    }
+  }, [isMenuOpen, isSearchOpen])
 
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: '/careers', label: 'Browse Careers' },
-    { href: '/colleges', label: 'Top Colleges' },
-    { href: "/entrance-tests", label: 'Exams' },
-    { href: "/compare-careers", label: 'Compare' },
-    { href: "/bookmarks", label: 'Bookmarks' },
-    { href: "/about", label: 'About' },
+    { href: '/careers', label: 'Careers' },
+    { href: '/colleges', label: 'Colleges' },
+    { href: '/exams', label: 'Exams' },
+    { href: '/compare', label: 'Compare' },
+    { href: '/bookmarks', label: 'Saved' },
+    { href: '/about', label: 'About' },
   ]
+
+  const isLinkActive = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
+
+  const isNavHidden = hidden && !isMenuOpen && !isSearchOpen
+  const avatarInitial = session?.user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U'
 
   return (
     <>
-      <nav className={`navbar ${scrolled ? 'navbar--scrolled' : ''}`}>
+      <nav className={`navbar ${scrolled ? 'navbar--scrolled' : ''} ${isNavHidden ? 'navbar--hidden' : ''}`}>
         <div className="navbar-container">
           <div className="navbar-top">
             <Link href="/" className="logo">
@@ -48,10 +83,10 @@ export default function NavBar() {
 
             <div className="nav-desktop-links">
               {navLinks.map((link) => (
-                <Link 
-                  key={link.href} 
-                  href={link.href} 
-                  className={`nav-link ${pathname === link.href ? 'active' : ''}`}
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`nav-link ${isLinkActive(link.href) ? 'active' : ''}`}
                 >
                   {link.label}
                 </Link>
@@ -60,15 +95,30 @@ export default function NavBar() {
 
             <div className="nav-right">
               <div className="desktop-search-wrapper">
-                <SearchBar />
+                <SearchBar onFocusChange={setIsSearchOpen} />
               </div>
-              
+
+              <Link href="/quiz" className="nav-quiz-cta hide-mobile">
+                <Sparkles size={14} aria-hidden="true" />
+                <span>Career Test</span>
+              </Link>
+
               {session ? (
                 <div className="nav-auth-group">
-                  <Link href="/results" className="nav-avatar hide-mobile">
-                    {session.user?.name?.charAt(0)}
+                  <Link
+                    href="/results"
+                    className="nav-avatar hide-mobile inline-flex items-center justify-center w-9 h-9 rounded-lg leading-none"
+                    title="My Results"
+                    aria-label="My Results"
+                  >
+                    {avatarInitial}
                   </Link>
-                  <button onClick={() => signOut({ callbackUrl: '/' })} className="nav-logout-btn hide-mobile" title="Logout">
+                  <button
+                    onClick={() => signOut({ callbackUrl: '/' })}
+                    className="nav-logout-btn hide-mobile"
+                    title="Logout"
+                    aria-label="Logout"
+                  >
                     <LogOut size={18} />
                   </button>
                 </div>
@@ -78,9 +128,9 @@ export default function NavBar() {
                 </Link>
               )}
 
-              <button 
-                className="hamburger-btn" 
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
+              <button
+                className="hamburger-btn"
+                onClick={toggleMenu}
                 aria-label="Toggle Menu"
               >
                 {isMenuOpen ? <X size={28} /> : <Menu size={28} />}
@@ -94,15 +144,21 @@ export default function NavBar() {
       <div className={`mobile-menu-overlay ${isMenuOpen ? 'open' : ''}`}>
         <div className="mobile-menu-content">
           <div className="mobile-menu-search">
-            <SearchBar />
+            <SearchBar onFocusChange={setIsSearchOpen} />
           </div>
-          
+
+          <Link href="/quiz" className="nav-quiz-cta nav-quiz-cta--mobile" onClick={closeMenu}>
+            <Sparkles size={16} aria-hidden="true" />
+            <span>Take 60s Career Test</span>
+          </Link>
+
           <div className="mobile-nav-links">
             {navLinks.map((link) => (
-              <Link 
-                key={`mobile-${link.href}`} 
-                href={link.href} 
-                className={`mobile-nav-link ${pathname === link.href ? 'active' : ''}`}
+              <Link
+                key={`mobile-${link.href}`}
+                href={link.href}
+                onClick={closeMenu}
+                className={`mobile-nav-link ${isLinkActive(link.href) ? 'active' : ''}`}
               >
                 {link.label}
               </Link>
@@ -112,8 +168,10 @@ export default function NavBar() {
           <div className="mobile-menu-footer">
             {session ? (
               <div className="mobile-auth-section">
-                <Link href="/results" className="mobile-profile-link">
-                  <div className="nav-avatar">{session.user?.name?.charAt(0)}</div>
+                <Link href="/results" className="mobile-profile-link" onClick={closeMenu}>
+                  <div className="nav-avatar inline-flex items-center justify-center w-9 h-9 rounded-lg leading-none">
+                    {avatarInitial}
+                  </div>
                   <span>My Results</span>
                 </Link>
                 <button onClick={() => signOut({ callbackUrl: '/' })} className="mobile-logout-btn">
@@ -122,7 +180,7 @@ export default function NavBar() {
                 </button>
               </div>
             ) : (
-              <Link href="/form" className="mobile-signin-btn">
+              <Link href="/form" className="mobile-signin-btn" onClick={closeMenu}>
                 Start Now →
               </Link>
             )}
