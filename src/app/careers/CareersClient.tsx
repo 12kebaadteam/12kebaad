@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { Search, Bookmark, TrendingUp, ArrowRight, Zap, Clock } from 'lucide-react'
+import { computeTypicalMidCareerLPA, formatSalaryRange } from '@/lib/formatters'
 
 interface CareerItem {
   id: string
@@ -183,13 +184,13 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
         if (sortBy === 'demand') {
           const demandDiff = (b.demand ?? 0) - (a.demand ?? 0)
           if (demandDiff !== 0) return demandDiff
-          const avgA = a.avg_salary_lpa ?? a.salaryRangeMax ?? 0
-          const avgB = b.avg_salary_lpa ?? b.salaryRangeMax ?? 0
+          const avgA = computeTypicalMidCareerLPA(a.salaryRangeMin, a.salaryRangeMax)
+          const avgB = computeTypicalMidCareerLPA(b.salaryRangeMin, b.salaryRangeMax)
           return avgB - avgA
         }
         if (sortBy === 'salary') {
-          const avgA = a.avg_salary_lpa ?? a.salaryRangeMax ?? 0
-          const avgB = b.avg_salary_lpa ?? b.salaryRangeMax ?? 0
+          const avgA = computeTypicalMidCareerLPA(a.salaryRangeMin, a.salaryRangeMax)
+          const avgB = computeTypicalMidCareerLPA(b.salaryRangeMin, b.salaryRangeMax)
           if (avgB !== avgA) return avgB - avgA
           return (b.salaryRangeMax ?? 0) - (a.salaryRangeMax ?? 0)
         }
@@ -358,9 +359,7 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
                   <div className="dir-metrics-row">
                     <span className="dir-metric-chip dir-metric-chip--amber">
                       <TrendingUp size={13} aria-hidden="true" />
-                      {career.avg_salary_lpa
-                        ? `₹${career.avg_salary_lpa}L avg`
-                        : `₹${career.salaryRangeMin}–${career.salaryRangeMax}L`}
+                      {formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax)}
                     </span>
                     <span className="dir-metric-chip dir-metric-chip--blue">
                       <Zap size={13} aria-hidden="true" />

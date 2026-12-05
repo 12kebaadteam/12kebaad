@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
 import CareerDetailClient from "./CareerDetailClient";
+import { normalizeLPAValue } from "@/lib/formatters";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -92,8 +93,8 @@ export default async function CareerDetailPage({
             "@type": "MonetaryAmountDistribution",
             "name": "annual",
             "currency": "INR",
-            "minValue": career.salaryRangeMin * 100000,
-            "maxValue": career.salaryRangeMax * 100000
+            "minValue": Math.round((normalizeLPAValue(career.salaryRangeMin) ?? 0) * 100000),
+            "maxValue": Math.round((normalizeLPAValue(career.salaryRangeMax) ?? 0) * 100000)
           }
         ],
         "qualifications": career.degreeRequired || "Bachelor's Degree",

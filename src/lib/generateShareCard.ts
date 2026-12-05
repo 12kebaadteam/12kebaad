@@ -1,4 +1,5 @@
 import { RankedCareerMatch, STREAM_LABELS } from './quizTypes'
+import { formatSalaryRange } from './formatters'
 
 export interface RankedCareerResult extends RankedCareerMatch {
   matchPercentage?: number
@@ -337,7 +338,7 @@ export async function generateCareerStoryImage(
     ctx.font = `800 54px ${FONT_FAMILY}`
     ctx.fillStyle = '#FF9E64'
     ctx.textBaseline = 'top'
-    ctx.fillText(`₹${career.salaryRangeMin}–${career.salaryRangeMax} LPA`, ix, iy)
+    ctx.fillText(formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax), ix, iy)
   })
 
   // Stat Card 2: Timeline

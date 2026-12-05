@@ -99,7 +99,7 @@ export default function NavBar() {
               </div>
 
               <Link href="/quiz" className="nav-quiz-cta hide-mobile">
-                <Sparkles size={14} aria-hidden="true" />
+                <Sparkles size={15} aria-hidden="true" />
                 <span>Career Test</span>
               </Link>
 

@@ -3,11 +3,13 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Metadata } from 'next'
 import CollegeSchema from '../../../components/CollegeSchema'
+import { formatLPA } from '@/lib/formatters'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
   const college = await prisma.college.findUnique({ where: { id } })
   if (!college) return { title: 'College Not Found' }
+  const placementLabel = college.placements > 0 ? formatLPA(college.placements) : 'N/A'
   return {
     title: `${college.name} | Specializations & Fees - 12kebaad`,
     description: `Details about ${college.name} in ${college.state}. Explore top career specializations and placement opportunities. Comprehensive guide for students after 12th.`,
@@ -17,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     },
     openGraph: {
       title: `${college.name} - Fees, Placements & Courses | 12kebaad`,
-      description: `${college.name} in ${college.state}: Placements ₹${college.placements}L, Reality Score ${college.realityScore}/10.`,
+      description: `${college.name} in ${college.state}: Placements ${placementLabel}, Reality Score ${college.realityScore}/10.`,
       url: `https://12kebaad.in/college/${id}`,
       type: 'article',
     },
@@ -76,7 +78,9 @@ export default async function CollegeDetailPage({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>AVG. PLACEMENT</p>
-          <p style={{ fontWeight: '700', color: 'var(--success)', fontSize: '1.2rem' }}>₹{college.placements}L /yr</p>
+          <p style={{ fontWeight: '700', color: 'var(--success)', fontSize: '1.2rem' }}>
+            {college.placements > 0 ? `${formatLPA(college.placements)} /yr` : 'N/A'}
+          </p>
         </div>
         <div className="glass-panel" style={{ padding: '1.25rem' }}>
           <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>AVG. FEES</p>

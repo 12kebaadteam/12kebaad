@@ -55,11 +55,19 @@ export default function UploadPage() {
           {type === 'careers' && (
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               <strong>Required Headers:</strong> Name, Stream, Sector, Description, SalaryRangeMin, SalaryRangeMax, Difficulty, Demand, Growth, etc.
+              <br />
+              <span style={{ fontSize: '0.78rem' }}>
+                Guardrail: Salary values are stored in LPA (e.g., 9 = ₹9L). Raw rupees (&ge; 10,000) are auto-divided by 100,000 and values &gt; 60 LPA are clamped with warnings.
+              </span>
             </p>
           )}
           {type === 'colleges' && (
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               <strong>Required Headers:</strong> Name, State, Location, Fees, Placements, Cutoff, RealityScore, Pros, Cons
+              <br />
+              <span style={{ fontSize: '0.78rem' }}>
+                Guardrail: Placements are stored in LPA. Any raw rupee value (&ge; 10,000) is automatically divided by 100,000 and capped at 45 LPA.
+              </span>
             </p>
           )}
         </div>
@@ -124,6 +132,21 @@ export default function UploadPage() {
                 </div>
                 <p style={{ fontSize: '0.9rem' }}>Successfully imported <strong>{result.count}</strong> records.</p>
                 
+                {result.warnings?.length > 0 && (
+                  <div style={{ marginTop: '1.25rem', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '10px', overflow: 'hidden' }}>
+                    <div style={{ background: 'rgba(245, 158, 11, 0.12)', padding: '0.75rem 1rem', fontSize: '0.85rem', fontWeight: 'bold', color: '#f59e0b' }}>
+                      Salary / Placement Guardrail Notices ({result.warnings.length})
+                    </div>
+                    <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                      {result.warnings.map((w: any, i: number) => (
+                        <div key={i} style={{ padding: '0.65rem 1rem', fontSize: '0.82rem', borderBottom: '1px solid rgba(245, 158, 11, 0.1)', color: 'var(--text-muted)' }}>
+                          Row {w.row}: {w.reason}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {result.errors.length > 0 && (
                   <div style={{ marginTop: '1.5rem', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '10px', overflow: 'hidden' }}>
                     <div style={{ background: 'rgba(239, 68, 68, 0.1)', padding: '0.75rem 1rem', fontSize: '0.85rem', fontWeight: 'bold' }}>

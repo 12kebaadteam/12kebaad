@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
+import { computeTypicalMidCareerLPA, formatLPA, formatSalaryRange } from '@/lib/formatters'
 
 interface CompareCareer {
   id: string
@@ -139,7 +140,7 @@ export default function CompareCareersPage() {
     }
 
     if (type === 'money') {
-      return <span style={{ fontWeight: 700, color: 'var(--primary)' }}>₹{String(val)}L</span>
+      return <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{String(val)}</span>
     }
 
     if (type === 'years') {
@@ -167,16 +168,16 @@ export default function CompareCareersPage() {
             title: 'Analytics & Metrics',
             rows: [
               {
-                label: 'Starting Salary Range',
-                val1: `${career1.salaryRangeMin}–${career1.salaryRangeMax}`,
-                val2: `${career2.salaryRangeMin}–${career2.salaryRangeMax}`,
+                label: 'Salary Range (Entry → Senior)',
+                val1: formatSalaryRange(career1.salaryRangeMin, career1.salaryRangeMax),
+                val2: formatSalaryRange(career2.salaryRangeMin, career2.salaryRangeMax),
                 icon: <TrendingUp size={16} />,
                 type: 'money',
               },
               {
-                label: 'Average Salary (LPA)',
-                val1: career1.avg_salary_lpa,
-                val2: career2.avg_salary_lpa,
+                label: 'Typical Mid-Career Pay',
+                val1: formatLPA(computeTypicalMidCareerLPA(career1.salaryRangeMin, career1.salaryRangeMax)),
+                val2: formatLPA(computeTypicalMidCareerLPA(career2.salaryRangeMin, career2.salaryRangeMax)),
                 type: 'money',
               },
               { label: 'Market Demand', val1: career1.demand, val2: career2.demand, icon: <Zap size={16} />, type: 'score' },

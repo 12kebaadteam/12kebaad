@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Search, MapPin, ArrowRight, Briefcase } from 'lucide-react'
+import { formatLPA } from '@/lib/formatters'
 
 export interface CollegeDirectoryItem {
   id: string
@@ -218,7 +219,7 @@ export default function CollegesClient({
                     {college.placements > 0 && (
                       <span className="dir-metric-chip dir-metric-chip--amber">
                         <Briefcase size={12} aria-hidden="true" />
-                        ₹{college.placements}L avg
+                        {formatLPA(college.placements)} avg
                       </span>
                     )}
                   </div>

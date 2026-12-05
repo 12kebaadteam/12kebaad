@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { parse } from 'csv-parse/sync';
+import { sanitizeCareerSalaryRange, sanitizeCollegePlacement } from '@/lib/formatters';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
     }) as any[];
 
     const errors: any[] = [];
+    const warnings: { row: number; reason: string }[] = [];
     let count = 0;
 
     if (type === "colleges") {
@@ -41,6 +43,12 @@ export async function POST(req: NextRequest) {
             return isNaN(parsed) ? 0 : parsed;
           };
 
+          const { placements: normalizedPlacement, warnings: placementWarnings } =
+            sanitizeCollegePlacement(row.placements ?? row.avgplacement);
+          placementWarnings.forEach((reason) =>
+            warnings.push({ row: index + 1, reason: `${row.name}: ${reason}` })
+          );
+
           const location = row.location || row.state || 'Unknown';
           
           await prisma.college.upsert({
@@ -50,7 +58,7 @@ export async function POST(req: NextRequest) {
               state: row.state || location,
               address: row.address || null,
               fees: cleanNum(row.fees),
-              placements: cleanNum(row.placements),
+              placements: normalizedPlacement,
               cutoff: parseFloat(row.cutoff) || null,
               realityScore: cleanNum(row.realityscore) || 5,
               pros: row.pros ? row.pros.split('|').map((p: string) => p.trim()) : [],
@@ -62,7 +70,7 @@ export async function POST(req: NextRequest) {
               state: row.state || location,
               address: row.address || null,
               fees: cleanNum(row.fees),
-              placements: cleanNum(row.placements),
+              placements: normalizedPlacement,
               cutoff: parseFloat(row.cutoff) || null,
               realityScore: cleanNum(row.realityscore) || 5,
               pros: row.pros ? row.pros.split('|').map((p: string) => p.trim()) : [],
@@ -123,6 +131,20 @@ export async function POST(req: NextRequest) {
 
           const slug = row.slug || row.name.toLowerCase().replace(/ /g, '-').replace(/[^\w-]/g, '');
 
+          const {
+            salaryRangeMin: sanitizedMin,
+            salaryRangeMax: sanitizedMax,
+            avg_salary_lpa: sanitizedAvg,
+            warnings: salaryWarnings,
+          } = sanitizeCareerSalaryRange(
+            row.salaryrangemin ?? row.min_salary_lpa,
+            row.salaryrangemax ?? row.max_salary_lpa,
+            row.name
+          );
+          salaryWarnings.forEach((reason) =>
+            warnings.push({ row: index + 1, reason: `${row.name}: ${reason}` })
+          );
+
           await prisma.career.upsert({
             where: { name: row.name },
             update: {
@@ -131,8 +153,8 @@ export async function POST(req: NextRequest) {
               sector: sector,
               description: row.description || "",
               interestTags: row.interesttags ? row.interesttags.split(/[|,]/).map((s: string) => s.trim()) : [],
-              salaryRangeMin: cleanNum(row.salaryrangemin),
-              salaryRangeMax: cleanNum(row.salaryrangemax),
+              salaryRangeMin: sanitizedMin,
+              salaryRangeMax: sanitizedMax,
               difficulty: cleanNum(row.difficulty) || 5,
               demand: cleanNum(row.demand) || 5,
               growth: cleanNum(row.growth) || 5,
@@ -141,7 +163,7 @@ export async function POST(req: NextRequest) {
               topColleges: row.topcolleges || "",
               keySkills: row.keyskills ? row.keyskills.split(/[|,]/).map((s: string) => s.trim()) : [],
               roadmapSteps: row.roadmapsteps ? row.roadmapsteps.split('|').map((s: string) => s.trim()) : [],
-              avg_salary_lpa: parseFloat(row.avg_salary_lpa) || null,
+              avg_salary_lpa: sanitizedAvg,
               job_demand_trend: row.job_demand_trend || null,
               work_from_home_possible: row.work_from_home_possible || null,
               gender_diversity_index: parseFloat(row.gender_diversity_index) || null,
@@ -159,8 +181,8 @@ export async function POST(req: NextRequest) {
               sector: sector,
               description: row.description || "",
               interestTags: row.interesttags ? row.interesttags.split(/[|,]/).map((s: string) => s.trim()) : [],
-              salaryRangeMin: cleanNum(row.salaryrangemin),
-              salaryRangeMax: cleanNum(row.salaryrangemax),
+              salaryRangeMin: sanitizedMin,
+              salaryRangeMax: sanitizedMax,
               difficulty: cleanNum(row.difficulty) || 5,
               demand: cleanNum(row.demand) || 5,
               growth: cleanNum(row.growth) || 5,
@@ -169,7 +191,7 @@ export async function POST(req: NextRequest) {
               topColleges: row.topcolleges || "",
               keySkills: row.keyskills ? row.keyskills.split(/[|,]/).map((s: string) => s.trim()) : [],
               roadmapSteps: row.roadmapsteps ? row.roadmapsteps.split('|').map((s: string) => s.trim()) : [],
-              avg_salary_lpa: parseFloat(row.avg_salary_lpa) || null,
+              avg_salary_lpa: sanitizedAvg,
               job_demand_trend: row.job_demand_trend || null,
               work_from_home_possible: row.work_from_home_possible || null,
               gender_diversity_index: parseFloat(row.gender_diversity_index) || null,
@@ -222,7 +244,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, count, errors });
+    return NextResponse.json({ success: true, count, errors, warnings });
 
   } catch (error: any) {
     console.error("Upload Error:", error);

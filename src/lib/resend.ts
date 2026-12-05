@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { formatTopCollegesText } from './quizTypes';
+import { computeTypicalMidCareerLPA, formatLPA, formatSalaryRange } from './formatters';
 
 const resendApiKey = process.env.RESEND_API_KEY || 're_dummy_fallback_key';
 const resend = new Resend(resendApiKey);
@@ -168,9 +169,9 @@ export async function sendTop3CareerMatchesEmail(
       const borderColor = index === 0 ? '#e8630a' : index === 1 ? '#1e3a8a' : '#2d9e6b';
       const badgeBg = index === 0 ? '#ffedd5' : index === 1 ? '#e0e7ff' : '#dcfce7';
       const badgeColor = index === 0 ? '#ea580c' : index === 1 ? '#1e40af' : '#166534';
-      const salaryText = m.avg_salary_lpa
-        ? `₹${m.avg_salary_lpa}L avg (₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr)`
-        : `₹${m.salaryRangeMin}L–₹${m.salaryRangeMax}L /yr`;
+      const typical = formatLPA(computeTypicalMidCareerLPA(m.salaryRangeMin, m.salaryRangeMax));
+      const range = formatSalaryRange(m.salaryRangeMin, m.salaryRangeMax);
+      const salaryText = `${typical} typical (${range} /yr)`;
       const collegesText = formatTopCollegesText(m.topColleges);
       const reasonsHtml = (m.matchReasons || [])
         .map(

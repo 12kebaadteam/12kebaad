@@ -2095,20 +2095,28 @@ textarea:not(.form-control) {
   box-shadow: var(--shadow-lg);
 }
 
-/* Compact desktop navbar rhythm between 1025px and 1260px */
-@media (min-width: 1025px) and (max-width: 1260px) {
+/* Desktop navbar sizing (>= 1024px) */
+@media (min-width: 1024px) {
+  .nav-link {
+    font-size: 0.97rem;
+    font-weight: 500;
+    padding: 0.5rem 0.85rem;
+  }
+
+  .nav-quiz-cta {
+    font-size: 0.92rem;
+    padding: 0.5rem 1rem;
+  }
+}
+
+/* Compact desktop search width between 1024px and 1260px */
+@media (min-width: 1024px) and (max-width: 1260px) {
   .search-wrapper {
     max-width: 165px;
   }
 
-  .nav-link {
-    font-size: 0.84rem;
-    padding: 0.4rem 0.5rem;
-  }
-
-  .nav-quiz-cta {
-    padding: 0.45rem 0.75rem;
-    font-size: 0.8rem;
+  .nav-desktop-links {
+    gap: 0.1rem;
   }
 }
 

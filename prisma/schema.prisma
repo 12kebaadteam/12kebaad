@@ -60,8 +60,8 @@ model Career {
   sector                    String              @default("Other")
   description               String
   interestTags              String[]            @default([])
-  salaryRangeMin            Int
-  salaryRangeMax            Int
+  salaryRangeMin            Float
+  salaryRangeMax            Float
   difficulty                Int                 // 1-10 scale
   demand                    Int                 // 1-10 score
   growth                    Int                 // 1-10 score
@@ -142,7 +142,7 @@ model College {
   ranking        Int?
   location       String          @default("Unknown")
   fees           Int             @default(0)
-  placements     Int             @default(0)
+  placements     Float           @default(0)
   cutoff         Float?
   realityScore   Int             @default(5)
   pros           String[]

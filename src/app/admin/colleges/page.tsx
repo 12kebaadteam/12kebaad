@@ -2,6 +2,7 @@ import AdminLayout from "@/components/AdminLayout";
 import prisma from "@/lib/prisma";
 import { Search, Filter, Plus } from "lucide-react";
 import Link from "next/link";
+import { formatLPA } from "@/lib/formatters";
 
 export default async function AdminCollegesPage() {
   const colleges = await prisma.college.findMany({
@@ -54,7 +55,9 @@ export default async function AdminCollegesPage() {
                 <td style={{ padding: '1rem 1.5rem', fontWeight: '600' }}>{college.name}</td>
                 <td style={{ padding: '1rem 1.5rem' }}>{college.location}</td>
                 <td style={{ padding: '1rem 1.5rem' }}>₹{college.fees.toLocaleString()}</td>
-                <td style={{ padding: '1rem 1.5rem' }}>{college.placements / 100000}L avg.</td>
+                <td style={{ padding: '1rem 1.5rem' }}>
+                  {college.placements > 0 ? `${formatLPA(college.placements)} avg.` : 'N/A'}
+                </td>
                 <td style={{ padding: '1rem 1.5rem' }}>
                   <span style={{ 
                     padding: '0.2rem 0.6rem', background: 'rgba(59,130,246,0.1)', color: 'var(--primary)', 

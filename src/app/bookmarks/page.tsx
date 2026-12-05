@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Bookmark, ChevronRight, TrendingUp, Target, Map } from 'lucide-react'
 import Link from 'next/link'
+import { formatSalaryRange } from '@/lib/formatters'
 
 export default function BookmarksPage() {
   const [bookmarked, setBookmarked] = useState<any[]>([])
@@ -97,7 +98,7 @@ export default function BookmarksPage() {
                 <div style={{ background: 'var(--bg-offset)', padding: '1.5rem 2rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem' }}>
                   <div>
                     <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>SALARY RANGE</p>
-                    <p style={{ fontWeight: '700', color: 'var(--primary)' }}>₹{career.salaryRangeMin}L - ₹{career.salaryRangeMax}L /yr</p>
+                    <p style={{ fontWeight: '700', color: 'var(--primary)' }}>{formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax)} /yr</p>
                   </div>
                   
                   <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>

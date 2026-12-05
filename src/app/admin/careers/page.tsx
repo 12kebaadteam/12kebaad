@@ -2,6 +2,7 @@ import AdminLayout from "@/components/AdminLayout";
 import prisma from "@/lib/prisma";
 import { Search, Plus, TrendingUp, BarChart } from "lucide-react";
 import Link from "next/link";
+import { computeTypicalMidCareerLPA, formatLPA, formatSalaryRange } from "@/lib/formatters";
 
 export default async function AdminCareersPage() {
   const careers = await prisma.career.findMany({
@@ -41,7 +42,10 @@ export default async function AdminCareersPage() {
                   <span className="stream-badge">{career.stream}</span>
                 </td>
                 <td style={{ padding: '1rem 1.5rem' }}>
-                  ₹{career.salaryRangeMin / 1000}k - ₹{career.salaryRangeMax / 1000}k
+                  <span>{formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax)}</span>
+                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {formatLPA(computeTypicalMidCareerLPA(career.salaryRangeMin, career.salaryRangeMax))} typical
+                  </span>
                 </td>
                 <td style={{ padding: '1rem 1.5rem' }}>
                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>

@@ -12,6 +12,7 @@ import {
 import { prisma } from '@/lib/prisma'
 import { parseExamMeta } from '@/lib/examUtils'
 import { rankCareers, rankColleges, rankExams } from '@/lib/searchRanker'
+import { formatLPA, formatSalaryRange } from '@/lib/formatters'
 
 export const dynamic = 'force-dynamic'
 
@@ -134,9 +135,7 @@ export default async function SearchPage({
         <div className="dir-metrics-row">
           <span className="dir-metric-chip dir-metric-chip--amber">
             <TrendingUp size={13} aria-hidden="true" />
-            {career.avg_salary_lpa
-              ? `₹${career.avg_salary_lpa}L avg`
-              : `₹${career.salaryRangeMin}–${career.salaryRangeMax}L`}
+            {formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax)}
           </span>
           <span className="dir-metric-chip dir-metric-chip--blue">
             <Zap size={13} aria-hidden="true" />
@@ -172,7 +171,7 @@ export default async function SearchPage({
           {college.placements > 0 && (
             <span className="dir-metric-chip dir-metric-chip--amber">
               <Briefcase size={12} aria-hidden="true" />
-              ₹{college.placements}L avg
+              {formatLPA(college.placements)} avg
             </span>
           )}
         </div>

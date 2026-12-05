@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { exportToPDF } from '@/lib/pdfExport'
 import { generateCareerStoryImage } from '@/lib/generateShareCard'
+import { computeTypicalMidCareerLPA, formatLPA, formatSalaryRange } from '@/lib/formatters'
 import {
   QUIZ_RESULTS_KEY,
   QUIZ_STATE_KEY,
@@ -347,11 +348,9 @@ export default function ResultsPage() {
   const lockedCards = top3.slice(1)
 
   const formatSalary = (c: RankedCareerMatch) => {
-    const range = `₹${c.salaryRangeMin}L – ₹${c.salaryRangeMax}L /yr`
-    if (c.avg_salary_lpa) {
-      return `₹${c.avg_salary_lpa}L avg · ${range}`
-    }
-    return range
+    const range = formatSalaryRange(c.salaryRangeMin, c.salaryRangeMax)
+    const typical = formatLPA(computeTypicalMidCareerLPA(c.salaryRangeMin, c.salaryRangeMax))
+    return `${typical} typical · ${range} /yr`
   }
 
   const renderMatchCard = (career: RankedCareerMatch, rankIndex: number, isPreviewLocked: boolean) => {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { explainRecommendation } from "@/lib/ai";
+import { formatSalaryRange } from "@/lib/formatters";
 
 export async function POST(req: NextRequest) {
   try {
@@ -90,7 +91,7 @@ export async function POST(req: NextRequest) {
         id: career.id,
         name: career.name,
         matchScore: career.matchScore,
-        salaryRange: `₹${career.salaryRangeMin.toLocaleString()} - ₹${career.salaryRangeMax.toLocaleString()}`,
+        salaryRange: formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax),
         difficulty: career.difficulty,
         aiSummary,
         colleges

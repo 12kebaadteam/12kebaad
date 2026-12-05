@@ -20,6 +20,12 @@ import Link from 'next/link'
 import FeedbackSection from '@/components/FeedbackSection'
 import CommentSection from '@/components/CommentSection'
 import { formatEntryExam, formatTopCollegesList } from '@/lib/quizTypes'
+import {
+  computeTypicalMidCareerLPA,
+  formatLPA,
+  formatSalaryRange,
+  normalizeLPAValue,
+} from '@/lib/formatters'
 
 interface RelatedCareerItem {
   id: string
@@ -104,7 +110,7 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '2rem' }}>
           <div>
             <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>SALARY RANGE</p>
-            <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>₹{career.salaryRangeMin}L - ₹{career.salaryRangeMax}L /yr</p>
+            <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>{formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax)} /yr</p>
           </div>
           <div>
             <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>DEMAND</p>
@@ -123,8 +129,8 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
             <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>{career.sector}</p>
           </div>
           <div>
-            <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>AVG SALARY (LPA)</p>
-            <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>₹{career.avg_salary_lpa || career.salaryRangeMin}L</p>
+            <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>TYPICAL MID-CAREER PAY</p>
+            <p style={{ fontWeight: '700', color: 'var(--primary)', fontSize: '1.2rem' }}>{formatLPA(computeTypicalMidCareerLPA(career.salaryRangeMin, career.salaryRangeMax))}</p>
           </div>
           <div>
             <p style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>WFH POSSIBLE</p>
@@ -311,8 +317,8 @@ export default function CareerDetailClient({ initialCareer }: { initialCareer?: 
             "salaryRange": {
               "@type": "MonetaryAmount",
               "currency": "INR",
-              "minValue": career.salaryRangeMin * 100000,
-              "maxValue": career.salaryRangeMax * 100000
+              "minValue": Math.round((normalizeLPAValue(career.salaryRangeMin) ?? 0) * 100000),
+              "maxValue": Math.round((normalizeLPAValue(career.salaryRangeMax) ?? 0) * 100000)
             }
           })
         }}
