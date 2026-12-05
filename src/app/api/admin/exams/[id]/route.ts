@@ -29,6 +29,8 @@ export async function PATCH(
     const suitability = String(body.suitability || '').trim()
     const eligibility = String(body.eligibility || '').trim()
     const extraRemarks = body.extraRemarks ? String(body.extraRemarks).trim() : null
+    const typicalExamMonth = body.typicalExamMonth ? String(body.typicalExamMonth).trim() : null
+    const officialPortalUrl = body.officialPortalUrl ? String(body.officialPortalUrl).trim() : null
 
     if (!name || !fullForm || !suitability || !eligibility) {
       return NextResponse.json(
@@ -45,6 +47,8 @@ export async function PATCH(
         suitability,
         eligibility,
         extraRemarks: extraRemarks || null,
+        typicalExamMonth: typicalExamMonth || null,
+        officialPortalUrl: officialPortalUrl || null,
       },
     })
 

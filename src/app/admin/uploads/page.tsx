@@ -50,6 +50,10 @@ export default function UploadPage() {
           {type === 'exams' && (
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               <strong>Required Headers:</strong> Name, FullForm, Suitability, Eligibility, ExtraRemarks
+              <br />
+              <span style={{ fontSize: '0.78rem' }}>
+                Optional Headers: TypicalExamMonth (or ExamMonth), OfficialPortalUrl (or OfficialUrl / Website) — blank values default to null.
+              </span>
             </p>
           )}
           {type === 'careers' && (

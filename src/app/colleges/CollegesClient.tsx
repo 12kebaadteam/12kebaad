@@ -22,7 +22,85 @@ export interface CollegeDirectoryItem {
   }[]
 }
 
-type CollegeSortOption = 'name_asc' | 'rank_asc' | 'state_asc'
+type CollegeSortOption = 'featured' | 'placements_desc' | 'name_asc' | 'state_asc'
+type CollegeShowcaseBucket = 'engineering' | 'medical' | 'management' | 'law' | 'commerce_arts'
+
+function classifyCollegeBucket(college: CollegeDirectoryItem): CollegeShowcaseBucket {
+  const courseStreams = (college.courses || [])
+    .map((cc) => cc.course?.stream?.toUpperCase() || '')
+    .join(' ')
+  const name = college.name
+
+  if (/\b(nl[su]|nlsiu|nalsar|wbnujs|gnlu|hnlu|cnlu|mnlu|rmlnlu|nuals|law|jindal global law|op jindal)\b/i.test(name)) {
+    return 'law'
+  }
+  if (/\b(aiims|medical|cmc vellore|jipmer|pgimer|nimhans|kgmc|sri ramachandra|maulana azad|seth gs|stanley|kasturba)\b/i.test(name)) {
+    return 'medical'
+  }
+  if (/\b(iim|isb|xlri|fms|spjimr|sp jain|mdi|nmims|iift|imt|great lakes|irma)\b/i.test(name)) {
+    return 'management'
+  }
+  if (/\b(iit|nit|bits|iisc|iiser|isi|tifr|jadavpur|vit|srm|shiv nadar|manipal academy)\b/i.test(name)) {
+    return 'engineering'
+  }
+  if (courseStreams.includes('COMMERCE') || courseStreams.includes('ARTS')) {
+    return 'commerce_arts'
+  }
+  if (courseStreams.includes('SCIENCE')) {
+    return 'engineering'
+  }
+  return 'commerce_arts'
+}
+
+function sortByRankAndImpact(a: CollegeDirectoryItem, b: CollegeDirectoryItem): number {
+  const rankA = a.ranking ?? 99999
+  const rankB = b.ranking ?? 99999
+  if (rankA !== rankB) return rankA - rankB
+  if (b.realityScore !== a.realityScore) return b.realityScore - a.realityScore
+  if (b.placements !== a.placements) return b.placements - a.placements
+  return a.name.localeCompare(b.name)
+}
+
+function buildFeaturedShowcaseOrder(items: CollegeDirectoryItem[]): CollegeDirectoryItem[] {
+  const buckets: Record<CollegeShowcaseBucket, CollegeDirectoryItem[]> = {
+    engineering: [],
+    medical: [],
+    management: [],
+    law: [],
+    commerce_arts: [],
+  }
+
+  for (const item of items) {
+    buckets[classifyCollegeBucket(item)].push(item)
+  }
+
+  const order: CollegeShowcaseBucket[] = [
+    'engineering',
+    'medical',
+    'management',
+    'law',
+    'commerce_arts',
+  ]
+  for (const key of order) {
+    buckets[key].sort(sortByRankAndImpact)
+  }
+
+  const result: CollegeDirectoryItem[] = []
+  let index = 0
+  let added = true
+  while (added) {
+    added = false
+    for (const key of order) {
+      if (index < buckets[key].length) {
+        result.push(buckets[key][index])
+        added = true
+      }
+    }
+    index++
+  }
+
+  return result
+}
 
 export default function CollegesClient({
   colleges,
@@ -36,7 +114,7 @@ export default function CollegesClient({
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedState, setSelectedState] = useState(initialState)
   const [selectedStream, setSelectedStream] = useState('')
-  const [sortBy, setSortBy] = useState<CollegeSortOption>('name_asc')
+  const [sortBy, setSortBy] = useState<CollegeSortOption>('featured')
 
   const hasCoursesData = useMemo(
     () => colleges.some((c) => c.courses && c.courses.length > 0),
@@ -46,44 +124,46 @@ export default function CollegesClient({
   const filteredColleges = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
 
-    return colleges
-      .filter((college) => {
-        if (selectedState && college.state !== selectedState) {
-          return false
-        }
+    const matching = colleges.filter((college) => {
+      if (selectedState && college.state !== selectedState) {
+        return false
+      }
 
-        if (selectedStream) {
-          const upperStream = selectedStream.toUpperCase()
-          const matchesCourseStream = college.courses?.some(
-            (cc) => cc.course?.stream?.toUpperCase().includes(upperStream)
-          )
-          if (!matchesCourseStream) return false
-        }
+      if (selectedStream) {
+        const upperStream = selectedStream.toUpperCase()
+        const matchesCourseStream = college.courses?.some(
+          (cc) => cc.course?.stream?.toUpperCase().includes(upperStream)
+        )
+        if (!matchesCourseStream) return false
+      }
 
-        if (q) {
-          const courseTitles = college.courses?.map((cc) => cc.course?.title).join(' ') || ''
-          const haystack =
-            `${college.name} ${college.location} ${college.state} ${college.address || ''} ${courseTitles}`.toLowerCase()
-          if (!haystack.includes(q)) return false
-        }
+      if (q) {
+        const courseTitles = college.courses?.map((cc) => cc.course?.title).join(' ') || ''
+        const haystack =
+          `${college.name} ${college.location} ${college.state} ${college.address || ''} ${courseTitles}`.toLowerCase()
+        if (!haystack.includes(q)) return false
+      }
 
-        return true
-      })
-      .sort((a, b) => {
-        if (sortBy === 'rank_asc') {
-          const rankA = a.ranking ?? 99999
-          const rankB = b.ranking ?? 99999
-          if (rankA !== rankB) return rankA - rankB
-          if (b.realityScore !== a.realityScore) return b.realityScore - a.realityScore
-          return a.name.localeCompare(b.name)
-        }
-        if (sortBy === 'state_asc') {
-          const stateDiff = a.state.localeCompare(b.state)
-          if (stateDiff !== 0) return stateDiff
-          return a.name.localeCompare(b.name)
-        }
+      return true
+    })
+
+    if (sortBy === 'featured') {
+      return buildFeaturedShowcaseOrder(matching)
+    }
+
+    return [...matching].sort((a, b) => {
+      if (sortBy === 'placements_desc') {
+        if (b.placements !== a.placements) return b.placements - a.placements
+        if (b.realityScore !== a.realityScore) return b.realityScore - a.realityScore
         return a.name.localeCompare(b.name)
-      })
+      }
+      if (sortBy === 'state_asc') {
+        const stateDiff = a.state.localeCompare(b.state)
+        if (stateDiff !== 0) return stateDiff
+        return a.name.localeCompare(b.name)
+      }
+      return a.name.localeCompare(b.name)
+    })
   }, [colleges, searchQuery, selectedState, selectedStream, sortBy])
 
   return (
@@ -156,8 +236,9 @@ export default function CollegesClient({
             className="form-control exam-stream-select"
             aria-label="Sort colleges"
           >
+            <option value="featured">Sort: Featured / Top Ranked</option>
+            <option value="placements_desc">Sort: Highest Avg Package</option>
             <option value="name_asc">Sort: Name A→Z</option>
-            <option value="rank_asc">Sort: NIRF / Rank</option>
             <option value="state_asc">Sort: State A→Z</option>
           </select>
         </div>

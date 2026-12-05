@@ -18,6 +18,8 @@ interface ExamFormState {
   suitability: string
   eligibility: string
   extraRemarks: string
+  typicalExamMonth: string
+  officialPortalUrl: string
 }
 
 const EMPTY_FORM: ExamFormState = {
@@ -26,6 +28,8 @@ const EMPTY_FORM: ExamFormState = {
   suitability: 'UG – ',
   eligibility: '',
   extraRemarks: '',
+  typicalExamMonth: '',
+  officialPortalUrl: '',
 }
 
 export default function AdminExamsClient({
@@ -100,6 +104,8 @@ export default function AdminExamsClient({
       suitability: exam.suitability,
       eligibility: exam.eligibility,
       extraRemarks: exam.extraRemarks || '',
+      typicalExamMonth: exam.typicalExamMonth || '',
+      officialPortalUrl: exam.officialPortalUrl || '',
     })
   }
 
@@ -362,6 +368,20 @@ export default function AdminExamsClient({
                               className="form-control"
                               placeholder="Extra remarks (optional)"
                             />
+                            <input
+                              type="text"
+                              value={editForm.typicalExamMonth}
+                              onChange={(e) => setEditForm({ ...editForm, typicalExamMonth: e.target.value })}
+                              className="form-control"
+                              placeholder="Typical exam month (e.g. Jan & April)"
+                            />
+                            <input
+                              type="url"
+                              value={editForm.officialPortalUrl}
+                              onChange={(e) => setEditForm({ ...editForm, officialPortalUrl: e.target.value })}
+                              className="form-control"
+                              placeholder="Official portal URL (https://...)"
+                            />
                           </div>
                         </td>
                         <td style={{ padding: '0.85rem 1rem', textAlign: 'right', verticalAlign: 'top', whiteSpace: 'nowrap' }}>
@@ -419,6 +439,12 @@ export default function AdminExamsClient({
                         {exam.extraRemarks && (
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                             {exam.extraRemarks}
+                          </div>
+                        )}
+                        {(exam.typicalExamMonth || exam.officialPortalUrl) && (
+                          <div style={{ fontSize: '0.76rem', color: 'var(--primary)', marginTop: '0.35rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            {exam.typicalExamMonth && <span>📅 {exam.typicalExamMonth}</span>}
+                            {exam.officialPortalUrl && <span>🌐 Portal linked</span>}
                           </div>
                         )}
                       </td>
@@ -570,6 +596,33 @@ export default function AdminExamsClient({
                   className="form-control"
                   placeholder="Optional overview, subjects, or marking scheme..."
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem' }}>
+                    Typical Exam Month
+                  </label>
+                  <input
+                    type="text"
+                    value={addForm.typicalExamMonth}
+                    onChange={(e) => setAddForm({ ...addForm, typicalExamMonth: e.target.value })}
+                    className="form-control"
+                    placeholder="e.g. Jan & April, May"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.35rem' }}>
+                    Official Portal URL
+                  </label>
+                  <input
+                    type="url"
+                    value={addForm.officialPortalUrl}
+                    onChange={(e) => setAddForm({ ...addForm, officialPortalUrl: e.target.value })}
+                    className="form-control"
+                    placeholder="https://jeemain.nta.nic.in"
+                  />
+                </div>
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>

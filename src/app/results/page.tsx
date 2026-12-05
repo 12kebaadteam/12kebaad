@@ -23,6 +23,8 @@ import {
   Share2,
   Check,
   Sparkles,
+  Copy,
+  AlertTriangle,
 } from 'lucide-react'
 import { exportToPDF } from '@/lib/pdfExport'
 import { generateCareerStoryImage } from '@/lib/generateShareCard'
@@ -30,9 +32,12 @@ import { computeTypicalMidCareerLPA, formatLPA, formatSalaryRange } from '@/lib/
 import {
   QUIZ_RESULTS_KEY,
   QUIZ_STATE_KEY,
+  QUIZ_STATE_STORAGE_ALIAS,
   RankedCareerMatch,
   StoredQuizResults,
   STREAM_LABELS,
+  decodeQuizStateToken,
+  encodeQuizStateToken,
   formatEntryExam,
   formatTopCollegesList,
   formatTopCollegesText,
@@ -71,24 +76,122 @@ export default function ResultsPage() {
   const [emailStatus, setEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'paused'>('idle')
   const [sharing, setSharing] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false)
+  const [copiedResultsLink, setCopiedResultsLink] = useState(false)
+  const [stateToken, setStateToken] = useState('')
   const persistTriggeredRef = useRef<string | null>(null)
 
   const isAuthenticated = status === 'authenticated' && !!session?.user
 
-  // 1. Load quiz results from localStorage (or DB fallback for logged-in returning users)
+  // Detect Instagram/Facebook/WhatsApp/Snapchat/LinkedIn in-app WebViews
+  useEffect(() => {
+    if (typeof navigator !== 'undefined') {
+      setIsInAppBrowser(
+        /Instagram|FBAN|FBAV|WhatsApp|Snapchat|LinkedInApp/i.test(navigator.userAgent || '')
+      )
+    }
+  }, [])
+
+  // 1. Load quiz results from localStorage/sessionStorage, URL ?q= token, or Neon DB fallback
   useEffect(() => {
     let active = true
 
     async function loadResults() {
       try {
+        const searchParams =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+        const qParam = searchParams?.get('q') || ''
+
         const raw =
           localStorage.getItem(QUIZ_RESULTS_KEY) ||
-          localStorage.getItem('quiz_results')
+          localStorage.getItem('quiz_results') ||
+          sessionStorage.getItem(QUIZ_RESULTS_KEY)
         if (raw) {
           const parsed = JSON.parse(raw) as StoredQuizResults
           if (parsed && Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0) {
+            const token =
+              qParam ||
+              encodeQuizStateToken({
+                stream: parsed.stream || 'Any',
+                selectedSectors: parsed.selectedSectors || [],
+                selectedTags: parsed.selectedTags || [],
+                workStylePreferences: parsed.workStylePreferences || {},
+              })
             if (active) {
               setResults(parsed)
+              if (token) setStateToken(token)
+              setLoading(false)
+            }
+            return
+          }
+        }
+
+        // Cross-browser / OAuth redirect recovery from ?q= token or saved quiz state
+        const decodedFromUrl = decodeQuizStateToken(qParam)
+        let recoveryState = decodedFromUrl
+        if (!recoveryState) {
+          const savedStateRaw =
+            localStorage.getItem(QUIZ_STATE_KEY) ||
+            localStorage.getItem(QUIZ_STATE_STORAGE_ALIAS) ||
+            sessionStorage.getItem(QUIZ_STATE_KEY)
+          if (savedStateRaw) {
+            const parsedState = JSON.parse(savedStateRaw) as {
+              stream?: string
+              selectedSectors?: string[]
+              selectedTags?: string[]
+              workStylePreferences?: StoredQuizResults['workStylePreferences']
+            }
+            if (parsedState?.stream || parsedState?.selectedSectors?.length) {
+              recoveryState = {
+                stream: parsedState.stream || 'Any',
+                selectedSectors: Array.isArray(parsedState.selectedSectors)
+                  ? parsedState.selectedSectors
+                  : [],
+                selectedTags: Array.isArray(parsedState.selectedTags)
+                  ? parsedState.selectedTags
+                  : [],
+                workStylePreferences: parsedState.workStylePreferences || {},
+              }
+            }
+          }
+        }
+
+        if (recoveryState) {
+          const stateToPersist = JSON.stringify({
+            ...recoveryState,
+            currentStep: 3,
+          })
+          try {
+            localStorage.setItem(QUIZ_STATE_KEY, stateToPersist)
+            localStorage.setItem(QUIZ_STATE_STORAGE_ALIAS, stateToPersist)
+            sessionStorage.setItem(QUIZ_STATE_KEY, stateToPersist)
+          } catch {
+            // ignore storage errors
+          }
+
+          const res = await fetch('/api/quiz/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(recoveryState),
+          })
+          const analyzed = await res.json()
+          if (res.ok && Array.isArray(analyzed?.recommendations) && analyzed.recommendations.length > 0) {
+            const restored: StoredQuizResults = {
+              ...analyzed,
+              createdAt: new Date().toISOString(),
+            }
+            const serialized = JSON.stringify(restored)
+            try {
+              localStorage.setItem(QUIZ_RESULTS_KEY, serialized)
+              localStorage.setItem('quiz_results', serialized)
+              sessionStorage.setItem(QUIZ_RESULTS_KEY, serialized)
+            } catch {
+              // ignore storage errors
+            }
+            const token = qParam || encodeQuizStateToken(recoveryState)
+            if (active) {
+              setResults(restored)
+              if (token) setStateToken(token)
               setLoading(false)
             }
             return
@@ -101,6 +204,13 @@ export default function ResultsPage() {
           const data = await res.json()
           if (active && data?.results?.recommendations?.length > 0) {
             setResults(data.results)
+            const token = encodeQuizStateToken({
+              stream: data.results.stream || 'Any',
+              selectedSectors: data.results.selectedSectors || [],
+              selectedTags: data.results.selectedTags || [],
+              workStylePreferences: data.results.workStylePreferences || {},
+            })
+            if (token) setStateToken(token)
           }
         }
       } catch (err) {
@@ -214,8 +324,11 @@ export default function ResultsPage() {
   const handleRetakeQuiz = () => {
     try {
       localStorage.removeItem(QUIZ_STATE_KEY)
+      localStorage.removeItem(QUIZ_STATE_STORAGE_ALIAS)
       localStorage.removeItem(QUIZ_RESULTS_KEY)
       localStorage.removeItem('quiz_results')
+      sessionStorage.removeItem(QUIZ_STATE_KEY)
+      sessionStorage.removeItem(QUIZ_RESULTS_KEY)
       const keysToRemove: string[] = []
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i)
@@ -312,8 +425,80 @@ export default function ResultsPage() {
     }
   }
 
+  const getEncodedStateToken = () => {
+    if (stateToken) return stateToken
+    if (!results) return ''
+    return encodeQuizStateToken({
+      stream: results.stream || 'Any',
+      selectedSectors: results.selectedSectors || [],
+      selectedTags: results.selectedTags || [],
+      workStylePreferences: results.workStylePreferences || {},
+    })
+  }
+
+  const handleCopyResultsLink = async () => {
+    if (typeof window === 'undefined') return
+    const token = getEncodedStateToken()
+    const targetUrl = token
+      ? `${window.location.origin}/results?q=${encodeURIComponent(token)}`
+      : window.location.href
+
+    let copied = false
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(targetUrl)
+        copied = true
+      } catch {
+        copied = false
+      }
+    }
+
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea')
+        textarea.value = targetUrl
+        textarea.setAttribute('readonly', '')
+        textarea.style.position = 'fixed'
+        textarea.style.left = '-9999px'
+        document.body.appendChild(textarea)
+        textarea.select()
+        copied = document.execCommand('copy')
+        textarea.remove()
+      } catch {
+        copied = false
+      }
+    }
+
+    setCopiedResultsLink(true)
+    setTimeout(() => setCopiedResultsLink(false), 3500)
+  }
+
   const handleUnlockLogin = () => {
-    signIn('google', { callbackUrl: '/results' })
+    const token = getEncodedStateToken()
+    if (results) {
+      try {
+        const serializedResults = JSON.stringify(results)
+        localStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)
+        localStorage.setItem('quiz_results', serializedResults)
+        sessionStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)
+        const serializedState = JSON.stringify({
+          stream: results.stream || 'Any',
+          selectedSectors: results.selectedSectors || [],
+          selectedTags: results.selectedTags || [],
+          workStylePreferences: results.workStylePreferences || {},
+          currentStep: 3,
+        })
+        localStorage.setItem(QUIZ_STATE_KEY, serializedState)
+        localStorage.setItem(QUIZ_STATE_STORAGE_ALIAS, serializedState)
+        sessionStorage.setItem(QUIZ_STATE_KEY, serializedState)
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const callbackUrl = token
+      ? `/results?unlocked=1&q=${encodeURIComponent(token)}`
+      : '/results?unlocked=1'
+    signIn('google', { callbackUrl })
   }
 
   if (loading || status === 'loading') {
@@ -732,9 +917,72 @@ export default function ResultsPage() {
                 <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary)', lineHeight: 1.3, marginBottom: '0.6rem' }}>
                   Unlock Your #2 &amp; #3 Matches, Top Colleges &amp; Full Step-by-Step Roadmap
                 </h2>
-                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '1.4rem' }}>
+                <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '1.25rem' }}>
                   Sign in free with Google to reveal your remaining Top 3 matches, full career roadmaps, top Indian colleges, and get a copy sent straight to your inbox.
                 </p>
+
+                {isInAppBrowser && (
+                  <div
+                    role="alert"
+                    style={{
+                      textAlign: 'left',
+                      background: 'rgba(245, 158, 11, 0.12)',
+                      border: '1px solid rgba(245, 158, 11, 0.45)',
+                      borderRadius: '14px',
+                      padding: '1rem 1.1rem',
+                      marginBottom: '1.15rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        color: 'var(--accent)',
+                        fontWeight: 800,
+                        fontSize: '0.92rem',
+                        marginBottom: '0.4rem',
+                      }}
+                    >
+                      <AlertTriangle size={17} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>Opened inside Instagram or WhatsApp?</span>
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--text-main)',
+                        lineHeight: 1.5,
+                        margin: '0 0 0.8rem 0',
+                      }}
+                    >
+                      Google Sign-In is blocked inside app browsers. Tap the <strong>•••</strong> menu at the top/bottom corner and choose <strong>Open in Chrome / Safari</strong>—your quiz answers are already saved!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopyResultsLink}
+                      className="btn-secondary"
+                      style={{
+                        width: '100%',
+                        padding: '0.6rem 1rem',
+                        fontSize: '0.85rem',
+                        minHeight: '42px',
+                        gap: '0.45rem',
+                      }}
+                    >
+                      {copiedResultsLink ? (
+                        <>
+                          <Check size={15} aria-hidden="true" />
+                          Link Copied! Paste in Chrome / Safari
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={15} aria-hidden="true" />
+                          Copy Results Link
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
 
                 <button
                   type="button"

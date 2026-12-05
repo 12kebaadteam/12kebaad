@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, GraduationCap } from 'lucide-react'
+import { ArrowRight, Calendar, GraduationCap } from 'lucide-react'
 import { EntranceTestRecord, parseExamMeta } from '@/lib/examUtils'
 
 export default function ExpandableTestCard({ test }: { test: EntranceTestRecord }) {
@@ -23,9 +23,15 @@ export default function ExpandableTestCard({ test }: { test: EntranceTestRecord 
         </div>
         <h3 className="exam-card-title">{test.name}</h3>
         <p className="exam-card-subtitle">{test.fullForm}</p>
-        <div className="exam-course-chip">
-          <GraduationCap size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-          <span>{meta.targetCourse}</span>
+        <div className="exam-card-chips-row">
+          <div className="exam-course-chip">
+            <GraduationCap size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{meta.targetCourse}</span>
+          </div>
+          <div className={`exam-schedule-chip ${test.typicalExamMonth?.trim() ? '' : 'exam-schedule-chip--muted'}`}>
+            <Calendar size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{test.typicalExamMonth?.trim() || 'Annual • Date TBA'}</span>
+          </div>
         </div>
         {overviewText && <p className="exam-card-overview">{overviewText}</p>}
       </div>

@@ -62,13 +62,28 @@ export async function uploadTestsCSV(formData: FormData) {
   for (let i = 1; i < rows.length; i++) {
     const cols = rows[i]
     if (cols.length < 2) continue
-    const [name = '', fullForm = '', suitability = '', eligibility = '', extraRemarks = ''] = cols
+    const [name = '', fullForm = '', suitability = '', eligibility = '', extraRemarks = '', typicalExamMonth = '', officialPortalUrl = ''] = cols
     const safeName = name.trim()
     if (!safeName) continue
     await prisma.entranceTest.upsert({
       where: { name: safeName },
-      update: { fullForm: fullForm.trim(), suitability: suitability.trim(), eligibility: eligibility.trim(), extraRemarks: extraRemarks.trim() || null },
-      create: { name: safeName, fullForm: fullForm.trim(), suitability: suitability.trim(), eligibility: eligibility.trim(), extraRemarks: extraRemarks.trim() || null }
+      update: {
+        fullForm: fullForm.trim(),
+        suitability: suitability.trim(),
+        eligibility: eligibility.trim(),
+        extraRemarks: extraRemarks.trim() || null,
+        typicalExamMonth: typicalExamMonth.trim() || null,
+        officialPortalUrl: officialPortalUrl.trim() || null,
+      },
+      create: {
+        name: safeName,
+        fullForm: fullForm.trim(),
+        suitability: suitability.trim(),
+        eligibility: eligibility.trim(),
+        extraRemarks: extraRemarks.trim() || null,
+        typicalExamMonth: typicalExamMonth.trim() || null,
+        officialPortalUrl: officialPortalUrl.trim() || null,
+      }
     })
   }
   revalidatePath('/admin')

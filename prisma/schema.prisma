@@ -269,10 +269,12 @@ model RecommendationLog {
 }
 
 model EntranceTest {
-  id           String  @id @default(cuid())
-  name         String  @unique
-  fullForm     String
-  suitability  String
-  eligibility  String
-  extraRemarks String?
+  id                String  @id @default(cuid())
+  name              String  @unique
+  fullForm          String
+  suitability       String
+  eligibility       String
+  extraRemarks      String?
+  typicalExamMonth  String?
+  officialPortalUrl String?
 }

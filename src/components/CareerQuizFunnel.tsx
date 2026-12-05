@@ -37,9 +37,11 @@ import {
 import {
   QuizState,
   QUIZ_STATE_KEY,
+  QUIZ_STATE_STORAGE_ALIAS,
   QUIZ_RESULTS_KEY,
   StreamOption,
   WorkStylePreferences,
+  encodeQuizStateToken,
 } from '@/lib/quizTypes'
 
 interface SectorItem {
@@ -245,10 +247,13 @@ export default function CareerQuizFunnel({
   const vibeLockRef = useRef(false)
   const tier2BRef = useRef<HTMLDivElement>(null)
 
-  // Load persisted anonymous state from localStorage
+  // Load persisted anonymous state from localStorage / sessionStorage
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(QUIZ_STATE_KEY)
+      const raw =
+        localStorage.getItem(QUIZ_STATE_KEY) ||
+        localStorage.getItem(QUIZ_STATE_STORAGE_ALIAS) ||
+        sessionStorage.getItem(QUIZ_STATE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<QuizState>
         const nextStep = initialStep || parsed.currentStep || 1
@@ -269,11 +274,14 @@ export default function CareerQuizFunnel({
     }
   }, [initialStep])
 
-  // Persist anonymous state to localStorage on every change
+  // Persist anonymous state to localStorage and sessionStorage on every change
   useEffect(() => {
     if (!hydrated) return
     try {
-      localStorage.setItem(QUIZ_STATE_KEY, JSON.stringify(quizState))
+      const serialized = JSON.stringify(quizState)
+      localStorage.setItem(QUIZ_STATE_KEY, serialized)
+      localStorage.setItem(QUIZ_STATE_STORAGE_ALIAS, serialized)
+      sessionStorage.setItem(QUIZ_STATE_KEY, serialized)
     } catch {
       // ignore storage errors
     }
@@ -396,9 +404,18 @@ export default function CareerQuizFunnel({
         ...data,
         createdAt: new Date().toISOString(),
       }
-      localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(payloadToStore))
-      localStorage.setItem('quiz_results', JSON.stringify(payloadToStore))
-      router.push('/results')
+      const serializedResults = JSON.stringify(payloadToStore)
+      localStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)
+      localStorage.setItem('quiz_results', serializedResults)
+      sessionStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)
+
+      const stateToken = encodeQuizStateToken({
+        stream: quizState.stream || 'Any',
+        selectedSectors: quizState.selectedSectors,
+        selectedTags: quizState.selectedTags,
+        workStylePreferences: finalPrefs,
+      })
+      router.push(stateToken ? `/results?q=${encodeURIComponent(stateToken)}` : '/results')
     } catch (err: unknown) {
       console.error(err)
       const message = err instanceof Error ? err.message : 'Something went wrong. Please try again.'

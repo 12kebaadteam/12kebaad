@@ -221,6 +221,11 @@ export async function POST(req: NextRequest) {
             continue;
           }
 
+          const typicalExamMonth =
+            String(row.typicalexammonth ?? row.exammonth ?? '').trim() || null;
+          const officialPortalUrl =
+            String(row.officialportalurl ?? row.officialurl ?? row.website ?? '').trim() || null;
+
           await prisma.entranceTest.upsert({
             where: { name: row.name },
             update: {
@@ -228,6 +233,8 @@ export async function POST(req: NextRequest) {
               suitability: row.suitability || "",
               eligibility: row.eligibility || "",
               extraRemarks: row.extraremarks || null,
+              typicalExamMonth,
+              officialPortalUrl,
             },
             create: {
               name: row.name,
@@ -235,6 +242,8 @@ export async function POST(req: NextRequest) {
               suitability: row.suitability || "",
               eligibility: row.eligibility || "",
               extraRemarks: row.extraremarks || null,
+              typicalExamMonth,
+              officialPortalUrl,
             }
           });
           count++;

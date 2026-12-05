@@ -14,6 +14,8 @@ import {
   Clock,
   GraduationCap,
   FileText,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
@@ -78,6 +80,86 @@ export default function CompareCareersPage() {
 
   const career1 = careers.find((c) => c.id === career1Id)
   const career2 = careers.find((c) => c.id === career2Id)
+
+  const verdictBullets: { label: string; text: string }[] = (() => {
+    if (!career1 || !career2) return []
+
+    const bullets: { label: string; text: string }[] = []
+    const typical1 = computeTypicalMidCareerLPA(career1.salaryRangeMin, career1.salaryRangeMax)
+    const typical2 = computeTypicalMidCareerLPA(career2.salaryRangeMin, career2.salaryRangeMax)
+
+    // 1. Earning & Growth Edge
+    const score1 = career1.salaryRangeMax * 10 + typical1 * 5 + career1.demand
+    const score2 = career2.salaryRangeMax * 10 + typical2 * 5 + career2.demand
+    if (career1.id === career2.id) {
+      bullets.push({
+        label: 'Same Career Selected',
+        text: `Pick two different careers above to see a head-to-head verdict between ${career1.name} and another option.`,
+      })
+      return bullets
+    }
+
+    const payWinner = score1 >= score2 ? career1 : career2
+    const payCeiling = formatLPA(payWinner.salaryRangeMax)
+    const payTypical = formatLPA(
+      payWinner.id === career1.id ? typical1 : typical2
+    )
+    bullets.push({
+      label: 'Earning & Growth Edge',
+      text: `Choose ${payWinner.name} if a higher long-term earning ceiling (${payCeiling}, ~${payTypical} typical mid-career) and ${payWinner.demand}/10 market demand are your top priority.`,
+    })
+
+    // 2. Entry Speed & Difficulty Trade-off
+    const yrs1 = career1.years_to_first_job ?? 4
+    const yrs2 = career2.years_to_first_job ?? 4
+    const friction1 = yrs1 * 2 + career1.difficulty
+    const friction2 = yrs2 * 2 + career2.difficulty
+    const speedWinner = friction1 <= friction2 ? career1 : career2
+    const speedYears = speedWinner.id === career1.id ? yrs1 : yrs2
+    bullets.push({
+      label: 'Entry Speed & Difficulty Trade-off',
+      text: `Choose ${speedWinner.name} if you want to start earning sooner (${speedYears} ${speedYears === 1 ? 'year' : 'years'}) with ${speedWinner.difficulty <= (speedWinner.id === career1.id ? career2.difficulty : career1.difficulty) ? 'lower' : 'manageable'} entry friction (${speedWinner.difficulty}/10 difficulty).`,
+    })
+
+    // 3. Work Style / Self-Employment Edge
+    const isSelfEmp = (c: CompareCareer) =>
+      ['yes', 'possible'].includes((c.self_employment_possible || '').trim().toLowerCase())
+    const isWfh = (c: CompareCareer) =>
+      ['yes', 'partial'].includes((c.work_from_home_possible || '').trim().toLowerCase())
+
+    const self1 = isSelfEmp(career1)
+    const self2 = isSelfEmp(career2)
+    const wfh1 = isWfh(career1)
+    const wfh2 = isWfh(career2)
+
+    if (self1 !== self2) {
+      const winner = self1 ? career1 : career2
+      bullets.push({
+        label: 'Work Style & Independence Edge',
+        text: `Choose ${winner.name} if you value independent practice, consulting, or freelancing flexibility alongside ${winner.stream === 'Any' ? 'any-stream openness' : `${winner.stream} focus`}.`,
+      })
+    } else if (wfh1 !== wfh2) {
+      const winner = wfh1 ? career1 : career2
+      bullets.push({
+        label: 'Work Style & Flexibility Edge',
+        text: `Choose ${winner.name} if remote or hybrid work flexibility (${winner.work_from_home_possible}) matters to your day-to-day lifestyle.`,
+      })
+    } else if ((career1.stream === 'Any') !== (career2.stream === 'Any')) {
+      const winner = career1.stream === 'Any' ? career1 : career2
+      bullets.push({
+        label: 'Stream Flexibility Edge',
+        text: `Choose ${winner.name} for broader academic flexibility—it is open to students from Any stream after Class 12.`,
+      })
+    } else {
+      const growthWinner = career1.growth >= career2.growth ? career1 : career2
+      bullets.push({
+        label: 'Long-Term Trajectory',
+        text: `Choose ${growthWinner.name} for stronger future career progression (${growthWinner.growth}/10 growth score in ${growthWinner.sector}).`,
+      })
+    }
+
+    return bullets
+  })()
 
   const renderVal = (val: unknown, type: MetricType = 'text') => {
     if (val === null || val === undefined || val === '') {
@@ -267,6 +349,30 @@ export default function CompareCareersPage() {
 
         {career1 && career2 ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            {/* Smart Comparison Verdict Card */}
+            {verdictBullets.length > 0 && (
+              <div className="compare-verdict-card">
+                <div className="compare-verdict-header">
+                  <Sparkles size={17} aria-hidden="true" style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                  <h2>Which One Should You Pick?</h2>
+                </div>
+                <ul className="compare-verdict-list">
+                  {verdictBullets.map((item) => (
+                    <li key={item.label} className="compare-verdict-item">
+                      <CheckCircle2
+                        size={16}
+                        aria-hidden="true"
+                        style={{ color: 'var(--success)', flexShrink: 0, marginTop: '3px' }}
+                      />
+                      <span>
+                        <strong>{item.label}:</strong> {item.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {/* DESKTOP (>= 768px): 3-Column Table Layout */}
             <div className="compare-desktop-table">
               <div className="compare-desktop-header">

@@ -8,6 +8,23 @@ export interface EntranceTestRecord {
   suitability: string
   eligibility: string
   extraRemarks: string | null
+  typicalExamMonth?: string | null
+  officialPortalUrl?: string | null
+}
+
+export function formatOfficialPortalUrl(raw?: string | null): string | null {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return null
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString()
+    }
+    return null
+  } catch {
+    return null
+  }
 }
 
 export interface ParsedExamMeta {

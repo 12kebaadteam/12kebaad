@@ -61,7 +61,7 @@ export default function HomePage() {
             
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link href="/quiz" className="btn-primary" style={{ padding: '0.9rem 2.5rem' }}>
-                Start in 30 Seconds <ArrowRight size={20} />
+                Take 60s Career Match <ArrowRight size={20} />
               </Link>
               <Link href="/careers" className="btn-secondary" style={{ padding: '0.9rem 2rem' }}>
                 Browse All Careers

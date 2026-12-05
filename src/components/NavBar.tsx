@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession, signOut } from 'next-auth/react'
-import { LogOut, Menu, X, Sparkles } from 'lucide-react'
+import { LogOut, Menu, X, Sparkles, Bookmark, Compass, ChevronDown } from 'lucide-react'
 import SearchBar from './SearchBar'
 
 export default function NavBar() {
@@ -14,11 +14,40 @@ export default function NavBar() {
   const [hidden, setHidden] = useState(false)
   const [menuPathname, setMenuPathname] = useState<string | null>(null)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [profileMenuPathname, setProfileMenuPathname] = useState<string | null>(null)
   const lastScrollYRef = useRef(0)
+  const profileMenuRef = useRef<HTMLDivElement>(null)
 
   const isMenuOpen = menuPathname === pathname
+  const isProfileOpen = profileMenuPathname === pathname
   const toggleMenu = () => setMenuPathname((prev) => (prev === pathname ? null : pathname))
   const closeMenu = () => setMenuPathname(null)
+  const toggleProfileMenu = () =>
+    setProfileMenuPathname((prev) => (prev === pathname ? null : pathname))
+  const closeProfileMenu = () => setProfileMenuPathname(null)
+
+  useEffect(() => {
+    if (!isProfileOpen) return
+
+    const handlePointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuPathname(null)
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setProfileMenuPathname(null)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isProfileOpen])
 
   useEffect(() => {
     let rafId: number | null = null
@@ -29,7 +58,7 @@ export default function NavBar() {
       const currentY = window.scrollY
       setScrolled(currentY > 20)
 
-      if (isMenuOpen || isSearchOpen || currentY <= 80) {
+      if (isMenuOpen || isSearchOpen || isProfileOpen || currentY <= 80) {
         setHidden(false)
         lastScrollYRef.current = currentY
         return
@@ -53,9 +82,18 @@ export default function NavBar() {
       window.removeEventListener('scroll', handleScroll)
       if (rafId !== null) window.cancelAnimationFrame(rafId)
     }
-  }, [isMenuOpen, isSearchOpen])
+  }, [isMenuOpen, isSearchOpen, isProfileOpen])
 
-  const navLinks = [
+  const desktopNavLinks = [
+    { href: '/', label: 'Home' },
+    { href: '/careers', label: 'Careers' },
+    { href: '/colleges', label: 'Colleges' },
+    { href: '/exams', label: 'Exams' },
+    { href: '/compare', label: 'Compare' },
+    { href: '/about', label: 'About' },
+  ]
+
+  const mobileNavLinks = [
     { href: '/', label: 'Home' },
     { href: '/careers', label: 'Careers' },
     { href: '/colleges', label: 'Colleges' },
@@ -68,7 +106,7 @@ export default function NavBar() {
   const isLinkActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`)
 
-  const isNavHidden = hidden && !isMenuOpen && !isSearchOpen
+  const isNavHidden = hidden && !isMenuOpen && !isSearchOpen && !isProfileOpen
   const avatarInitial = session?.user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U'
 
   return (
@@ -82,7 +120,7 @@ export default function NavBar() {
             </Link>
 
             <div className="nav-desktop-links">
-              {navLinks.map((link) => (
+              {desktopNavLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
@@ -104,23 +142,72 @@ export default function NavBar() {
               </Link>
 
               {session ? (
-                <div className="nav-auth-group">
-                  <Link
-                    href="/results"
-                    className="nav-avatar hide-mobile inline-flex items-center justify-center w-9 h-9 rounded-lg leading-none"
-                    title="My Results"
-                    aria-label="My Results"
-                  >
-                    {avatarInitial}
-                  </Link>
+                <div className="nav-profile-menu-wrap hide-mobile" ref={profileMenuRef}>
                   <button
-                    onClick={() => signOut({ callbackUrl: '/' })}
-                    className="nav-logout-btn hide-mobile"
-                    title="Logout"
-                    aria-label="Logout"
+                    type="button"
+                    onClick={toggleProfileMenu}
+                    className="nav-avatar-trigger"
+                    aria-expanded={isProfileOpen}
+                    aria-haspopup="menu"
+                    aria-label="Open profile menu"
                   >
-                    <LogOut size={18} />
+                    <span className="nav-avatar inline-flex items-center justify-center w-9 h-9 rounded-lg leading-none">
+                      {avatarInitial}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className={`nav-avatar-chevron ${isProfileOpen ? 'open' : ''}`}
+                    />
                   </button>
+
+                  {isProfileOpen && (
+                    <div className="nav-profile-dropdown" role="menu" aria-label="Account menu">
+                      <div className="nav-profile-header">
+                        <p className="nav-profile-name">
+                          {session.user?.name || 'Student Account'}
+                        </p>
+                        {session.user?.email && (
+                          <p className="nav-profile-email">{session.user.email}</p>
+                        )}
+                      </div>
+
+                      <Link
+                        href="/results"
+                        role="menuitem"
+                        onClick={closeProfileMenu}
+                        className="nav-profile-item"
+                      >
+                        <Compass size={16} aria-hidden="true" />
+                        <span>My Career Results</span>
+                      </Link>
+
+                      <Link
+                        href="/bookmarks"
+                        role="menuitem"
+                        onClick={closeProfileMenu}
+                        className="nav-profile-item"
+                      >
+                        <Bookmark size={16} aria-hidden="true" />
+                        <span>Saved Items</span>
+                      </Link>
+
+                      <div className="nav-profile-divider" role="separator" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          closeProfileMenu()
+                          signOut({ callbackUrl: '/' })
+                        }}
+                        className="nav-profile-item nav-profile-item--danger"
+                      >
+                        <LogOut size={16} aria-hidden="true" />
+                        <span>Log Out</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <Link href="/form" className="nav-signin-btn hide-mobile">
@@ -153,7 +240,7 @@ export default function NavBar() {
           </Link>
 
           <div className="mobile-nav-links">
-            {navLinks.map((link) => (
+            {mobileNavLinks.map((link) => (
               <Link
                 key={`mobile-${link.href}`}
                 href={link.href}

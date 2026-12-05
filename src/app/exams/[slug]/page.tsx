@@ -1,9 +1,9 @@
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileText, GraduationCap, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Calendar, ClipboardCheck, ExternalLink, FileText, Globe, GraduationCap, Sparkles } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
-import { parseExamMeta, toExamSlug } from '@/lib/examUtils'
+import { formatOfficialPortalUrl, parseExamMeta, toExamSlug } from '@/lib/examUtils'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,6 +64,8 @@ export default async function ExamDetailPage({
   if (!test) notFound()
 
   const meta = parseExamMeta(test)
+  const portalUrl = formatOfficialPortalUrl(test.officialPortalUrl)
+  const examWindow = test.typicalExamMonth?.trim() || 'Conducted Annually — Check Official Portal'
   const badgeClass =
     meta.level === 'UG'
       ? 'exam-level-badge exam-level-badge--ug'
@@ -95,6 +97,36 @@ export default async function ExamDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Exam Schedule & Official Portal Strip */}
+      <section className="glass-panel animate-slide-up exam-schedule-strip">
+        <div className="exam-schedule-meta">
+          <span className="exam-detail-target-label" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <Calendar size={14} aria-hidden="true" style={{ color: 'var(--primary)' }} />
+            Typical Exam Window
+          </span>
+          <p className="exam-schedule-window">{examWindow}</p>
+        </div>
+
+        <div className="exam-portal-action">
+          {portalUrl ? (
+            <a
+              href={portalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary exam-portal-btn"
+            >
+              <span>Visit Official Portal</span>
+              <ExternalLink size={16} aria-hidden="true" />
+            </a>
+          ) : (
+            <span className="exam-portal-soon">
+              <Globe size={15} aria-hidden="true" />
+              Official Portal Link Coming Soon
+            </span>
+          )}
+        </div>
+      </section>
 
       {/* Clean Two-Card Body */}
       <div className="exam-detail-grid">

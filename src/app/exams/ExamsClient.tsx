@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Search, ArrowRight, GraduationCap } from 'lucide-react'
+import { Search, ArrowRight, GraduationCap, Calendar } from 'lucide-react'
 import {
   EntranceTestRecord,
   ExamLevelFilter,
@@ -187,10 +187,16 @@ export default function ExamsClient({ tests }: { tests: EntranceTestRecord[] }) 
                   <h2 className="exam-card-title">{test.name}</h2>
                   <p className="exam-card-subtitle">{test.fullForm}</p>
 
-                  {/* Target Course Strip */}
-                  <div className="exam-course-chip">
-                    <GraduationCap size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
-                    <span>{meta.targetCourse}</span>
+                  {/* Target Course + Schedule Strip */}
+                  <div className="exam-card-chips-row">
+                    <div className="exam-course-chip">
+                      <GraduationCap size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>{meta.targetCourse}</span>
+                    </div>
+                    <div className={`exam-schedule-chip ${test.typicalExamMonth?.trim() ? '' : 'exam-schedule-chip--muted'}`}>
+                      <Calendar size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+                      <span>{test.typicalExamMonth?.trim() || 'Annual • Date TBA'}</span>
+                    </div>
                   </div>
 
                   {/* Overview: Clean 2-line clamp */}
