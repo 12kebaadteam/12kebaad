@@ -155,7 +155,8 @@ export type Top3EmailResult = {
 export async function sendTop3CareerMatchesEmail(
   email: string,
   name: string,
-  matches: Top3CareerEmailItem[]
+  matches: Top3CareerEmailItem[],
+  idempotencyKey?: string
 ): Promise<Top3EmailResult> {
   if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_dummy_fallback_key') {
     return { sent: false, errorCode: 'EMAIL_FAILED' }
@@ -247,12 +248,20 @@ export async function sendTop3CareerMatchesEmail(
   `;
 
   try {
-    const response = await resend.emails.send({
-      from: '12kebaad <noreply@welcome.12kebaad.in>',
-      to: email,
-      subject: 'Your Top 3 Career Matches, Salaries & Colleges | 12kebaad.in',
-      html: emailHtml,
-    });
+    const response = await resend.emails.send(
+      {
+        from: '12kebaad <noreply@welcome.12kebaad.in>',
+        to: email,
+        subject: 'Your Top 3 Career Matches, Salaries & Colleges | 12kebaad.in',
+        html: emailHtml,
+      },
+      idempotencyKey
+        ? {
+            idempotencyKey,
+            headers: { 'Idempotency-Key': idempotencyKey },
+          }
+        : undefined
+    );
 
     if (response?.error) {
       const errObj = response.error as { statusCode?: number; name?: string; message?: string };
@@ -327,7 +336,7 @@ export async function sendWelcomeEmail(email: string, name: string) {
               </td>
               <td valign="top" style="padding-left: 8px; padding-bottom: 16px; font-family: Arial, sans-serif;">
                 <h4 style="margin: 0 0 4px 0; color: #1e293b; font-size: 15px; font-weight: bold;">Take the Career Quiz</h4>
-                <p style="margin: 0; color: #64748b; font-size: 13px; line-height: 1.5;">Let our advanced AI analyze your interests and match you with your top 10 custom career choices.</p>
+                <p style="margin: 0; color: #64748b; font-size: 13px; line-height: 1.5;">Let our career engine analyze your stream, interests, and work style to match you with your Top 3 personalized career choices.</p>
               </td>
             </tr>
 

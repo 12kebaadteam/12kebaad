@@ -2,7 +2,14 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import prisma from "@/lib/prisma";
 import CareerDetailClient from "./CareerDetailClient";
-import { normalizeLPAValue } from "@/lib/formatters";
+import DetailFaqSection, { FaqItem } from "@/components/DetailFaqSection";
+import {
+  computeTypicalMidCareerLPA,
+  formatLPA,
+  formatSalaryRange,
+  normalizeLPAValue,
+} from "@/lib/formatters";
+import { STREAM_LABELS, formatEntryExam } from "@/lib/quizTypes";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -39,7 +46,7 @@ export default async function CareerDetailPage({
 }) {
   const { slug } = await params;
 
-  let career = await prisma.career.findUnique({
+  const career = await prisma.career.findUnique({
     where: { slug: slug },
     include: {
       skills: true,
@@ -79,6 +86,43 @@ export default async function CareerDetailPage({
 
   const canonicalUrl = `https://12kebaad.in/career/${career.slug || career.id}`;
 
+  const salaryRangeText = formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax);
+  const typicalPayText = formatLPA(
+    computeTypicalMidCareerLPA(career.salaryRangeMin, career.salaryRangeMax)
+  );
+  const streamLabel = STREAM_LABELS[career.stream] || career.stream;
+  const yearsToJob = career.years_to_first_job || 4;
+  const topSkillsText = career.keySkills?.length
+    ? career.keySkills.join(", ")
+    : "analytical thinking, domain mastery, and communication";
+
+  const faqItems: FaqItem[] = [
+    {
+      question: `What is the average salary of a ${career.name} in India?`,
+      answer: `In India, a ${career.name} typically earns between ${salaryRangeText} per year across entry to senior levels, with a typical mid-career pay of around ${typicalPayText}.`,
+    },
+    {
+      question: `Which Class 12 stream is required to become a ${career.name}?`,
+      answer: `${
+        career.stream === "Any"
+          ? "Students from any Class 12 stream (Science, Commerce, or Arts)"
+          : `Students from the ${streamLabel} stream`
+      } can pursue ${career.name}, typically via ${
+        career.degreeRequired || "a relevant Bachelor's degree"
+      } and ${formatEntryExam(career.entryExam)}.`,
+    },
+    {
+      question: `How many years does it take to become a ${career.name} after 12th?`,
+      answer: `It typically takes ${yearsToJob} ${
+        yearsToJob === 1 ? "year" : "years"
+      } after Class 12 to complete the required qualification and transition into an entry-level ${career.name} role.`,
+    },
+    {
+      question: `What are the top skills needed for a ${career.name}?`,
+      answer: `Core skills needed for a ${career.name} include ${topSkillsText}.`,
+    },
+  ];
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -99,6 +143,18 @@ export default async function CareerDetailPage({
         ],
         "qualifications": career.degreeRequired || "Bachelor's Degree",
         "skills": career.keySkills?.length ? career.keySkills.join(", ") : undefined
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${canonicalUrl}/#faq`,
+        "mainEntity": faqItems.map((item) => ({
+          "@type": "Question",
+          "name": item.question,
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": item.answer,
+          },
+        })),
       },
       {
         "@type": "BreadcrumbList",
@@ -133,6 +189,7 @@ export default async function CareerDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <CareerDetailClient initialCareer={{ ...career, related }} />
+      <DetailFaqSection items={faqItems} maxWidth="900px" />
     </>
   );
 }

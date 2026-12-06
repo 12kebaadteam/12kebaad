@@ -1,7 +1,7 @@
 import CareerQuizFunnel from '@/components/CareerQuizFunnel'
 
 export const metadata = {
-  title: 'Career Quiz — Find Your Top 3 Matches in 30 Seconds | 12kebaad',
+  title: 'Career Quiz — Find Your Top 3 Matches in 60 Seconds | 12kebaad',
   description:
     'Answer 3 quick steps across your academic stream, interests, and work style to discover your Top 3 matched careers after Class 12.',
 }

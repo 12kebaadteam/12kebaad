@@ -79,7 +79,7 @@ export default function ResultsPage() {
   const [isInAppBrowser, setIsInAppBrowser] = useState(false)
   const [copiedResultsLink, setCopiedResultsLink] = useState(false)
   const [stateToken, setStateToken] = useState('')
-  const persistTriggeredRef = useRef<string | null>(null)
+  const persistedFingerprintRef = useRef<string | null>(null)
 
   const isAuthenticated = status === 'authenticated' && !!session?.user
 
@@ -243,26 +243,36 @@ export default function ResultsPage() {
     if (!isAuthenticated || !results || !results.recommendations?.length) return
 
     const userEmail = session?.user?.email?.trim().toLowerCase() || session?.user?.id || 'user'
-    const runId = results.quizRunId || 'default-run'
-    const guardKey = `12kb_persisted_${runId}_${userEmail}`
+    const top3CareerIds = results.recommendations.slice(0, 3).map((r) => r.careerId)
+    const fingerprint = `${userEmail}:${top3CareerIds.join(',')}`
+    const emailedKey = `12kebaad_emailed_${fingerprint}`
 
     if (
-      results.persistedForEmail === userEmail ||
-      results.emailSentForEmail === userEmail ||
-      persistTriggeredRef.current === guardKey
+      results.persistedForEmail?.trim().toLowerCase() === userEmail ||
+      results.emailSentForEmail?.trim().toLowerCase() === userEmail ||
+      persistedFingerprintRef.current === fingerprint
     ) {
       return
     }
 
     try {
-      if (localStorage.getItem(guardKey) === '1') {
+      if (
+        sessionStorage.getItem(emailedKey) === '1' ||
+        localStorage.getItem(emailedKey) === '1'
+      ) {
+        persistedFingerprintRef.current = fingerprint
         return
       }
     } catch {
-      // ignore
+      // ignore storage errors
     }
 
-    persistTriggeredRef.current = guardKey
+    persistedFingerprintRef.current = fingerprint
+    try {
+      sessionStorage.setItem(emailedKey, '1')
+    } catch {
+      // ignore storage errors
+    }
 
     let savedState: Partial<{ stream: string; selectedSectors: string[]; selectedTags: string[] }> = {}
     try {
@@ -292,28 +302,41 @@ export default function ResultsPage() {
       .then((data) => {
         if (data?.success) {
           try {
-            localStorage.setItem(guardKey, '1')
+            sessionStorage.setItem(emailedKey, '1')
+            localStorage.setItem(emailedKey, '1')
             const updated: StoredQuizResults = {
               ...results,
               persistedForEmail: userEmail,
               emailSentForEmail: data.emailSent ? userEmail : results.emailSentForEmail,
             }
-            localStorage.setItem(QUIZ_RESULTS_KEY, JSON.stringify(updated))
-            localStorage.setItem('quiz_results', JSON.stringify(updated))
+            const serialized = JSON.stringify(updated)
+            localStorage.setItem(QUIZ_RESULTS_KEY, serialized)
+            localStorage.setItem('quiz_results', serialized)
+            sessionStorage.setItem(QUIZ_RESULTS_KEY, serialized)
             setResults(updated)
           } catch {
             // ignore
           }
-          setEmailStatus(data.emailSent ? 'sent' : 'paused')
+          setEmailStatus(data.deduplicated ? 'idle' : data.emailSent ? 'sent' : 'paused')
         } else {
+          try {
+            sessionStorage.removeItem(emailedKey)
+          } catch {
+            // ignore
+          }
           setEmailStatus('paused')
         }
       })
       .catch((err) => {
         console.error('Persist error:', err)
+        try {
+          sessionStorage.removeItem(emailedKey)
+        } catch {
+          // ignore
+        }
         setEmailStatus('paused')
       })
-  }, [isAuthenticated, results, session])
+  }, [isAuthenticated, results, session?.user?.email, session?.user?.id])
 
   const handleExport = async () => {
     setExporting(true)
@@ -330,14 +353,20 @@ export default function ResultsPage() {
       sessionStorage.removeItem(QUIZ_STATE_KEY)
       sessionStorage.removeItem(QUIZ_RESULTS_KEY)
       const keysToRemove: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i)
-        if (key && key.startsWith('12kb_persisted_')) {
+        if (key && (key.startsWith('12kb_persisted_') || key.startsWith('12kebaad_emailed_'))) {
           keysToRemove.push(key)
         }
       }
       for (const k of keysToRemove) {
         localStorage.removeItem(k)
+      }
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i)
+        if (key && key.startsWith('12kebaad_emailed_')) {
+          sessionStorage.removeItem(key)
+        }
       }
     } catch {
       // ignore storage errors
@@ -521,7 +550,7 @@ export default function ResultsPage() {
             Take our 3-step career finder to see personalized career matches, salary ranges, and step-by-step roadmaps.
           </p>
           <Link href="/quiz" className="btn-primary">
-            Start the 30-Second Quiz <ChevronRight size={18} />
+            Take the 60s Career Match <ChevronRight size={18} />
           </Link>
         </div>
       </div>

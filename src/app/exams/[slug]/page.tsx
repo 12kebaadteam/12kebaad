@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Calendar, ClipboardCheck, ExternalLink, FileText, Globe, GraduationCap, Sparkles } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { formatOfficialPortalUrl, parseExamMeta, toExamSlug } from '@/lib/examUtils'
+import DetailFaqSection, { FaqItem } from '@/components/DetailFaqSection'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,8 +65,38 @@ export default async function ExamDetailPage({
   if (!test) notFound()
 
   const meta = parseExamMeta(test)
+  const canonicalUrl = `https://12kebaad.in/exams/${meta.slug}`
   const portalUrl = formatOfficialPortalUrl(test.officialPortalUrl)
   const examWindow = test.typicalExamMonth?.trim() || 'Conducted Annually — Check Official Portal'
+  const faqItems: FaqItem[] = [
+    {
+      question: `What is the eligibility criteria for ${test.name}?`,
+      answer: test.eligibility,
+    },
+    {
+      question: `When is ${test.name} typically conducted?`,
+      answer: test.typicalExamMonth?.trim()
+        ? `${test.name} is typically conducted in ${test.typicalExamMonth.trim()}. Check the official notification for exact dates and application windows.`
+        : `${test.name} is conducted annually — check the official notification for exact dates and application windows.`,
+    },
+    {
+      question: `Which courses or colleges accept ${test.name} scores?`,
+      answer: `${test.name}${test.fullForm ? ` (${test.fullForm})` : ''} scores are used for admission to ${meta.targetCourse} (${meta.levelLabel}).`,
+    },
+  ]
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${canonicalUrl}/#faq`,
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  }
   const badgeClass =
     meta.level === 'UG'
       ? 'exam-level-badge exam-level-badge--ug'
@@ -75,6 +106,10 @@ export default async function ExamDetailPage({
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '920px', margin: '0 auto' }}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       <Link href="/exams" className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />
         Back to all entrance exams
@@ -169,6 +204,9 @@ export default async function ExamDetailPage({
           <ArrowRight size={16} aria-hidden="true" />
         </span>
       </Link>
+
+      {/* Server-rendered FAQ Section */}
+      <DetailFaqSection items={faqItems} />
 
       {/* Footer Back Link */}
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '2rem' }}>

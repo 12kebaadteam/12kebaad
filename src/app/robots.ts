@@ -1,8 +1,20 @@
 import { MetadataRoute } from 'next'
 
 export default function robots(): MetadataRoute.Robots {
+  const publicAllows = [
+    '/',
+    '/careers',
+    '/career/',
+    '/colleges',
+    '/college/',
+    '/exams',
+    '/compare',
+    '/quiz',
+    '/about',
+  ]
+
   const privateDisallows = [
-    '/admin',
+    '/admin/',
     '/admin-login',
     '/api/',
     '/results',
@@ -10,19 +22,22 @@ export default function robots(): MetadataRoute.Robots {
     '/onboarding',
   ]
 
+  const crawlerAgents = [
+    'OAI-SearchBot',
+    'ChatGPT-User',
+    'PerplexityBot',
+    'Claude-SearchBot',
+    'Googlebot',
+    'Bingbot',
+    '*',
+  ]
+
   return {
-    rules: [
-      {
-        userAgent: '*',
-        allow: '/',
-        disallow: privateDisallows,
-      },
-      {
-        userAgent: 'OAI-SearchBot',
-        allow: '/',
-        disallow: privateDisallows,
-      },
-    ],
+    rules: crawlerAgents.map((userAgent) => ({
+      userAgent,
+      allow: publicAllows,
+      disallow: privateDisallows,
+    })),
     sitemap: 'https://12kebaad.in/sitemap.xml',
   }
 }

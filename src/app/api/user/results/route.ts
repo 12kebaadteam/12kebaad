@@ -34,8 +34,8 @@ export async function GET() {
       selectedSectors: [],
       selectedTags: latestSession.interests || [],
       workStylePreferences: {},
-      persistedForEmail: dbUser.email || undefined,
-      emailSentForEmail: dbUser.email || undefined,
+      persistedForEmail: dbUser.email?.trim().toLowerCase() || dbUser.id,
+      emailSentForEmail: dbUser.email?.trim().toLowerCase() || dbUser.id,
       createdAt: latestSession.createdAt.toISOString(),
       recommendations: latestSession.results.map(r => ({
         careerId: r.careerId,

@@ -405,6 +405,20 @@ export default function CareerQuizFunnel({
         createdAt: new Date().toISOString(),
       }
       const serializedResults = JSON.stringify(payloadToStore)
+      try {
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+          const k = sessionStorage.key(i)
+          if (k && k.startsWith('12kebaad_emailed_')) sessionStorage.removeItem(k)
+        }
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i)
+          if (k && (k.startsWith('12kebaad_emailed_') || k.startsWith('12kb_persisted_'))) {
+            localStorage.removeItem(k)
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
       localStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)
       localStorage.setItem('quiz_results', serializedResults)
       sessionStorage.setItem(QUIZ_RESULTS_KEY, serializedResults)

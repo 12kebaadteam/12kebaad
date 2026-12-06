@@ -3241,3 +3241,44 @@ textarea:not(.form-control) {
   font-size: 0.84rem;
   font-weight: 600;
 }
+
+/* ── Detail Page FAQ Blocks (SEO / AI Search) ────────────────────── */
+.detail-faq-section {
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.detail-faq-heading {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--primary);
+  margin: 0 0 1.1rem 0;
+}
+
+.detail-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.detail-faq-item {
+  padding: 1rem 1.15rem;
+  border-radius: 12px;
+  background: var(--bg-offset);
+  border: 1px solid var(--border);
+}
+
+.detail-faq-question {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 0.4rem 0;
+  line-height: 1.4;
+}
+
+.detail-faq-answer {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.6;
+}

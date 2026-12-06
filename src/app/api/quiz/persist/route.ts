@@ -58,6 +58,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No valid careers found' }, { status: 400 })
     }
 
+    // 1b. Server-side deduplication: skip if user's most recent QuizSession (<= 6h ago) has identical Top 3 career IDs
+    const top3Ids = validRecs.map((r) => r.careerId)
+    const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000)
+    const recentSession = await prisma.quizSession.findFirst({
+      where: {
+        userId: dbUser.id,
+        createdAt: { gte: sixHoursAgo },
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        results: {
+          orderBy: { rank: 'asc' },
+          select: { careerId: true },
+        },
+      },
+    })
+
+    if (recentSession) {
+      const existingTop3Ids = recentSession.results.slice(0, 3).map((r) => r.careerId)
+      const isSameTop3 =
+        existingTop3Ids.length === top3Ids.length &&
+        top3Ids.every((id, idx) => existingTop3Ids[idx] === id)
+
+      if (isSameTop3) {
+        return NextResponse.json({
+          success: true,
+          quizSessionId: recentSession.id,
+          emailSent: true,
+          deduplicated: true,
+        })
+      }
+    }
+
     // 2. Persist UserPreference + QuizSession + QuizResults
     await prisma.userPreference.upsert({
       where: { userId: dbUser.id },
@@ -113,10 +146,13 @@ export async function POST(req: NextRequest) {
       })
 
       try {
+        const dateBucket = new Date().toISOString().slice(0, 13)
+        const idempotencyKey = `${dbUser.id}-${top3Ids.join('-')}-${dateBucket}`
         const emailResult = await sendTop3CareerMatchesEmail(
           dbUser.email,
           dbUser.name || 'Student',
-          emailPayload
+          emailPayload,
+          idempotencyKey
         )
         emailSent = emailResult.sent
         if (!emailResult.sent) {

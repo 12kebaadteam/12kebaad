@@ -8,14 +8,15 @@ import {
   Users, 
   BookOpen, 
   Trophy, 
-  Star,
-  Quote,
   MessageSquare,
   MapPin,
   Compass,
   Atom,
   Award,
-  Palette
+  Palette,
+  ShieldCheck,
+  TrendingUp,
+  GraduationCap
 } from "lucide-react";
 
 interface TopCollegeItem {
@@ -76,27 +77,31 @@ export default function HomePage() {
         <div style={{ 
           background: 'var(--primary)', 
           color: 'white', 
-          padding: '1.25rem 1rem', 
+          padding: '1.25rem 1.25rem', 
           borderRadius: '20px',
           display: 'flex',
           justifyContent: 'center',
-          gap: '1.5rem',
+          gap: '1.5rem 2.25rem',
           flexWrap: 'wrap',
-          maxWidth: '700px',
+          maxWidth: '780px',
           margin: '0 auto',
           boxShadow: '0 12px 30px rgba(30, 58, 95, 0.15)'
         }}>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
             <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>365+</h3>
-            <p style={{ opacity: 0.8, fontSize: '0.75rem' }}>Careers</p>
+            <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Careers</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>All Streams</h3>
-            <p style={{ opacity: 0.8, fontSize: '0.75rem' }}>PCM / PCB / Commerce / Arts</p>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>158+</h3>
+            <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Colleges</p>
+          </div>
+          <div style={{ textAlign: 'center', minWidth: '80px' }}>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>75+</h3>
+            <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Entrance Exams</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
             <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>100% Free</h3>
-            <p style={{ opacity: 0.8, fontSize: '0.75rem' }}>Unbiased Truth</p>
+            <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>60s Career Match</p>
           </div>
         </div>
       </section>
@@ -263,40 +268,86 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="bg-offset" style={{ padding: '3rem 1rem' }}>
+      {/* Trust & Data Transparency Section */}
+      <section className="bg-offset" style={{ padding: '3.5rem 1rem' }}>
         <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
-          <h2 style={{ 
-            fontSize: '2rem', 
-            textAlign: 'center', 
-            color: 'var(--primary)', 
-            fontWeight: '800',
-            marginBottom: '2rem'
-          }}>
-            Real Alumni Stories
-          </h2>
+          <div style={{ textAlign: 'center', marginBottom: '2.25rem' }}>
+            <h2 style={{ 
+              fontSize: '2rem', 
+              color: 'var(--primary)', 
+              fontWeight: '800',
+              marginBottom: '0.6rem'
+            }}>
+              Built With Real Class 12 &amp; College Seniors
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: '680px', margin: '0 auto' }}>
+              No inflated hype or paid college rankings—just grounded Indian compensation data, verified exam routes, and honest campus perspectives.
+            </p>
+          </div>
 
           <div className="grid-cards">
-            {[
-              { name: "Rahul Sharma", stream: "Science (PCM) → AI Researcher", city: "Delhi", quote: "Everyone pushed me towards traditional B.Tech. This platform helped me discover my niche in AI and gave me the exact exams to target." },
-              { name: "Ananya Iyer", stream: "Commerce → Fintech Product Manager", city: "Mumbai", quote: "I was terrified of doing an MBA just because everyone else was. Finding the Fintech roadmap changed my entire college trajectory." },
-              { name: "Sahil Khan", stream: "Arts → UX Designer", city: "Bangalore", quote: "My relatives said Arts had no scope. 12kebaad showed me high-paying design careers and step-by-step portfolio guidance." }
-            ].map((t, i) => (
-              <div key={i} className="glass-panel" style={{ position: 'relative' }}>
-                <Quote 
-                  size={32} 
-                  style={{ position: 'absolute', top: '1rem', right: '1rem', opacity: 0.1, color: 'var(--primary)' }} 
-                />
-                <div style={{ display: 'flex', gap: '0.2rem', marginBottom: '0.75rem', color: '#FFD700' }}>
-                  {[...Array(5)].map((_, j) => <Star key={j} size={14} fill="currentColor" />)}
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{
+                  width: '46px', height: '46px',
+                  background: 'rgba(16, 185, 129, 0.12)',
+                  borderRadius: '12px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  marginBottom: '1rem', color: 'var(--success)'
+                }}>
+                  <TrendingUp size={22} />
                 </div>
-                <p style={{ fontStyle: 'italic', marginBottom: '1.5rem', fontSize: '1rem', lineHeight: '1.5' }}>&ldquo;{t.quote}&rdquo;</p>
-                <div>
-                  <p style={{ fontWeight: '700', color: 'var(--primary)' }}>{t.name}</p>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{t.stream} • {t.city}</p>
-                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.6rem' }}>
+                  Verified Indian Salary Benchmarks
+                </h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.6' }}>
+                  Every career displays realistic entry-to-senior LPA ranges and typical mid-career pay benchmarked to Indian hiring markets—not outlier headlines.
+                </p>
               </div>
-            ))}
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{
+                  width: '46px', height: '46px',
+                  background: 'rgba(59, 130, 246, 0.12)',
+                  borderRadius: '12px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  marginBottom: '1rem', color: 'var(--primary)'
+                }}>
+                  <GraduationCap size={22} />
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.6rem' }}>
+                  75+ Entrance Exam Pathways
+                </h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.6' }}>
+                  Explore eligibility criteria, target degrees, and exam timelines across JEE, NEET, CUET UG, CLAT, IPMAT, CA, and design/merit routes.
+                </p>
+              </div>
+            </div>
+
+            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', borderLeft: '4px solid var(--accent)' }}>
+              <div>
+                <div style={{
+                  width: '46px', height: '46px',
+                  background: 'rgba(232, 99, 10, 0.12)',
+                  borderRadius: '12px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  marginBottom: '1rem', color: 'var(--accent)'
+                }}>
+                  <ShieldCheck size={22} />
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.6rem' }}>
+                  Are You a College Senior?
+                </h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.6', marginBottom: '1.1rem' }}>
+                  Help incoming Class 12 students avoid guesswork—share real placement realities, campus pros &amp; cons, or syllabus feedback.
+                </p>
+              </div>
+              <Link href="/feedback" style={{ color: 'var(--accent)', fontWeight: '700', fontSize: '0.9rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                Contribute a Campus Review <ArrowRight size={15} />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -361,11 +412,11 @@ export default function HomePage() {
           <h2 style={{ fontSize: '1.8rem', fontWeight: '800', marginBottom: '0.75rem' }}>
             Tired of guessing your future?
           </h2>
-          <p style={{ fontSize: '0.95rem', opacity: 0.9, maxWidth: '450px', margin: '0 auto 1.5rem auto' }}>
-            Take control. Join 50,000+ students who stopped worrying and started building with 12kebaad.
+          <p style={{ fontSize: '0.95rem', opacity: 0.9, maxWidth: '480px', margin: '0 auto 1.5rem auto' }}>
+            Get your Top 3 personalized career matches, verified Indian salary benchmarks, and step-by-step roadmaps in under 60 seconds.
           </p>
-          <Link href="/quiz" className="btn-primary" style={{ padding: '0.9rem 3rem', fontSize: '1rem', background: 'white', color: 'var(--primary)' }}>
-            Start the Quiz Now
+          <Link href="/quiz" className="btn-primary" style={{ padding: '0.9rem 2.5rem', fontSize: '1rem', background: 'white', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+            Take 60s Career Match <ArrowRight size={18} />
           </Link>
         </div>
       </section>

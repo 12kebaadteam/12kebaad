@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Metadata } from 'next'
 import CollegeSchema from '../../../components/CollegeSchema'
+import DetailFaqSection, { FaqItem } from '@/components/DetailFaqSection'
 import { formatLPA } from '@/lib/formatters'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -44,6 +45,42 @@ export default async function CollegeDetailPage({
 
   if (!college) notFound()
 
+  const canonicalUrl = `https://12kebaad.in/college/${college.id}`
+  const locationText =
+    college.location && college.location !== 'Unknown'
+      ? `${college.location}, ${college.state}`
+      : college.state
+  const faqItems: FaqItem[] = [
+    {
+      question: `Where is ${college.name} located?`,
+      answer: `${college.name} is located in ${locationText}${
+        college.address ? ` (${college.address})` : ''
+      }, India.`,
+    },
+    {
+      question: `What is the average placement package at ${college.name}?`,
+      answer:
+        college.placements > 0
+          ? `The average placement package at ${college.name} is ${formatLPA(
+              college.placements
+            )} per annum.`
+          : `Verified average placement package details for ${college.name} are currently being updated.`,
+    },
+  ]
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${canonicalUrl}/#faq`,
+    mainEntity: faqItems.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  }
+
   const sanitizeFee = (fee: string | null) => {
     if (!fee) return fee
     return fee.replace(/\s*\(\s*Full Year\s*\)|\s*\(\s*Semester\s*\)|\/ Semester|\/ Year/gi, '').trim()
@@ -52,6 +89,10 @@ export default async function CollegeDetailPage({
   return (
     <div className="animate-fade-in" style={{ maxWidth: '860px', margin: '0 auto' }}>
       <CollegeSchema college={college} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* Back button */}
       <Link href="/colleges" className="back-link">← Back to all colleges</Link>
 
@@ -143,6 +184,8 @@ export default async function CollegeDetailPage({
           </div>
         )}
       </div>
+
+      <DetailFaqSection items={faqItems} />
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
         <Link href="/colleges" className="btn-secondary">← All Colleges</Link>
