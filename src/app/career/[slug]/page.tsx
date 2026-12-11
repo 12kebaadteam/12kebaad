@@ -11,28 +11,89 @@ import {
 } from "@/lib/formatters";
 import { STREAM_LABELS, formatEntryExam } from "@/lib/quizTypes";
 
+function buildCareerTitle(careerName: string): string {
+  const candidates = [
+    `${careerName} Salary, Eligibility & Exam in India (2026)`,
+    `${careerName} Salary, Eligibility & Exam (2026)`,
+    `${careerName} Salary & Eligibility (2026)`,
+    `${careerName} Salary & Exam (2026)`,
+    `${careerName} Salary Guide (2026)`,
+    `${careerName} Salary (2026)`,
+  ];
+  const match = candidates.find((candidate) => candidate.length <= 60);
+  if (match) return match;
+  return `${careerName.slice(0, 45).trimEnd()} Salary (2026)`.slice(0, 60);
+}
+
+function buildCareerDescription(careerName: string, salaryRange: string): string {
+  const trimmedName = careerName.trim();
+  const article = /^[aeiou]/i.test(trimmedName) ? "an" : "a";
+  const salaryText = salaryRange === "N/A" ? "competitive LPA" : salaryRange;
+
+  const candidates = [
+    `How to become ${article} ${trimmedName} after Class 12 in India: starting & senior salary (${salaryText}), eligibility, entrance exams & step-by-step roadmap.`,
+    `How to become ${article} ${trimmedName} after 12th in India: starting & senior salary (${salaryText}), eligibility, entrance exams & step-by-step roadmap.`,
+    `How to become ${article} ${trimmedName} after Class 12 in India: starting & senior salary (${salaryText}), eligibility, entrance exams & 2026 step-by-step roadmap.`,
+    `How to become ${article} ${trimmedName} after Class 12 in India: starting & senior salary (${salaryText}), eligibility, top colleges, entrance exams & 2026 roadmap.`,
+    `How to become ${article} ${trimmedName} after 12th in India: starting & senior salary (${salaryText}), eligibility, entrance exams & roadmap.`,
+    `How to become ${article} ${trimmedName} after 12th in India: salary (${salaryText}), eligibility, entrance exams & step-by-step roadmap.`,
+    `How to become ${article} ${trimmedName} in India: salary (${salaryText}), eligibility, entrance exams & roadmap.`,
+  ];
+
+  const ideal = candidates.find((candidate) => candidate.length >= 150 && candidate.length <= 160);
+  if (ideal) return ideal;
+
+  const underLimit = candidates.filter((candidate) => candidate.length <= 160).sort((a, b) => b.length - a.length);
+  if (underLimit.length > 0) {
+    const best = underLimit[0];
+    if (best.length < 150) {
+      const padded = `${best.slice(0, -1)} for Class 12 students in 2026.`;
+      if (padded.length <= 160) return padded;
+    }
+    return best;
+  }
+
+  const shortest = candidates[candidates.length - 1];
+  const cut = shortest.slice(0, 159);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 120 ? cut.slice(0, lastSpace) : cut).replace(/[,:;.\s]+$/, "")}.`;
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  
+
+  const careerSelect = {
+    id: true,
+    name: true,
+    slug: true,
+    salaryRangeMin: true,
+    salaryRangeMax: true,
+  } as const;
+
   const career = await prisma.career.findUnique({
-    where: { slug: slug }
+    where: { slug },
+    select: careerSelect,
   }) || await prisma.career.findUnique({
-    where: { id: slug }
+    where: { id: slug },
+    select: careerSelect,
   });
 
   if (!career) return { title: "Career Not Found | 12kebaad" };
 
   const canonicalUrl = `https://12kebaad.in/career/${career.slug || career.id}`;
+  const salaryRange = formatSalaryRange(career.salaryRangeMin, career.salaryRangeMax);
+  const title = buildCareerTitle(career.name);
+  const description = buildCareerDescription(career.name, salaryRange);
 
   return {
-    title: `${career.name} Roadmap & Career Guide after Class 12 | 12kebaad`,
-    description: `Discover how to become a ${career.name} in India. Complete step-by-step roadmap from Class 12, top colleges, entrance exams, and salary guide for ${career.stream} students.`,
+    title,
+    description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: `${career.name} - Career Roadmap | 12kebaad`,
-      description: `How to become a ${career.name} in India after Class 12. Salary, roadmap, and top colleges.`,
+      title,
+      description,
       url: canonicalUrl,
       type: 'article',
     },

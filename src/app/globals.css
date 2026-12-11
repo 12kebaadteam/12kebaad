@@ -955,6 +955,12 @@ textarea:not(.form-control) {
   .hide-mobile { display: none !important; }
   .nav-desktop-links { display: none !important; }
   .hamburger-btn { display: flex !important; }
+
+  .navbar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--bg-main);
+  }
   
   .hero-title {
     font-size: 1.8rem;

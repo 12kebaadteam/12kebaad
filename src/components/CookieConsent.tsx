@@ -6,21 +6,47 @@ export default function CookieConsent() {
   const [show, setShow] = useState(false)
 
   useEffect(() => {
-    const consent = localStorage.getItem('cookie_consent')
-    if (!consent) {
-      setShow(true)
+    try {
+      if (localStorage.getItem('cookie_consent')) return
+    } catch {
+      return
+    }
+
+    let idleId: number | undefined
+    // Defer banner mount past initial paint / LCP window on mobile
+    const timerId = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(() => setShow(true), { timeout: 500 })
+      } else {
+        setShow(true)
+      }
+    }, 1500)
+
+    return () => {
+      window.clearTimeout(timerId)
+      if (idleId !== undefined && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId)
+      }
     }
   }, [])
 
   const accept = () => {
-    localStorage.setItem('cookie_consent', 'true')
+    try {
+      localStorage.setItem('cookie_consent', 'true')
+    } catch {
+      // Ignore storage errors in restricted browsing contexts
+    }
     setShow(false)
   }
 
   if (!show) return null
 
   return (
-    <div className="glass-panel cookie-consent-panel animate-slide-up">
+    <div
+      className="glass-panel cookie-consent-panel"
+      role="region"
+      aria-label="Cookie Preference"
+    >
       <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'flex-start' }}>
         <div style={{ fontSize: '1.4rem', flexShrink: 0, lineHeight: 1 }}>🍪</div>
         <div style={{ flex: 1, minWidth: 0 }}>

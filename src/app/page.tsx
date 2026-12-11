@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import Link from "next/link";
 import { 
   ArrowRight, 
@@ -46,11 +45,7 @@ export default function HomePage() {
       {/* Hero Section */}
       <section className="hero-section">
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-          >
+          <div>
             <h1 className="hero-title">
               Feeling stuck after 12th? <br />
               <span className="text-accent">We&apos;ve been there. Let&apos;s fix it.</span>
@@ -68,7 +63,7 @@ export default function HomePage() {
                 Browse All Careers
               </Link>
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -119,7 +114,7 @@ export default function HomePage() {
         </h2>
         
         <div className="grid-cards">
-          <motion.div className="glass-panel" whileHover={{ y: -6 }}>
+          <div className="glass-panel">
             <div style={{ 
               width: '50px', height: '50px', 
               background: 'rgba(30, 58, 95, 0.1)', 
@@ -131,9 +126,9 @@ export default function HomePage() {
             </div>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>1. Unpack your interests</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Forget traditional stream limits. Tell us what actually excites you, from coding to content creation.</p>
-          </motion.div>
+          </div>
 
-          <motion.div className="glass-panel" whileHover={{ y: -6 }}>
+          <div className="glass-panel">
             <div style={{ 
               width: '50px', height: '50px', 
               background: 'rgba(232, 99, 10, 0.1)', 
@@ -145,9 +140,9 @@ export default function HomePage() {
             </div>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>2. Pick your work-style vibe</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Tap through 6 rapid binary cards on timeline, WFH, exams, and independence.</p>
-          </motion.div>
+          </div>
 
-          <motion.div className="glass-panel" whileHover={{ y: -6 }}>
+          <div className="glass-panel">
             <div style={{ 
               width: '50px', height: '50px', 
               background: 'rgba(45, 158, 107, 0.1)', 
@@ -159,7 +154,7 @@ export default function HomePage() {
             </div>
             <h3 style={{ fontSize: '1.2rem', marginBottom: '0.75rem', color: 'var(--primary)' }}>3. Get your top 3 roadmap</h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>See your #1 career match immediately, plus top colleges and step-by-step roadmaps.</p>
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -230,9 +225,8 @@ export default function HomePage() {
                 key={idx} 
                 style={{ textDecoration: 'none' }}
               >
-                <motion.div 
+                <div 
                   className="glass-panel" 
-                  whileHover={{ y: -6 }}
                   style={{ 
                     height: '100%', 
                     display: 'flex', 
@@ -261,7 +255,7 @@ export default function HomePage() {
                   <div style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem', color: guide.color, fontWeight: '600', fontSize: '0.9rem' }}>
                     Read Guide <ArrowRight size={16} />
                   </div>
-                </motion.div>
+                </div>
               </Link>
             )
           })}
