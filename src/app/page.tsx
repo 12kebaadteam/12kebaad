@@ -1,6 +1,4 @@
-"use client";
-
-import { useState, useEffect } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { 
   ArrowRight, 
@@ -8,7 +6,6 @@ import {
   BookOpen, 
   Trophy, 
   MessageSquare,
-  MapPin,
   Compass,
   Atom,
   Award,
@@ -17,28 +14,31 @@ import {
   TrendingUp,
   GraduationCap
 } from "lucide-react";
+import TopCollegesGrid from "../components/TopCollegesGrid";
+import { getPlatformStats } from "../lib/stats";
 
-interface TopCollegeItem {
-  id: string;
-  name: string;
-  location: string;
-  state: string;
-  realityScore?: number | null;
-}
+export const revalidate = 3600;
 
-export default function HomePage() {
-  const [topColleges, setTopColleges] = useState<TopCollegeItem[]>([]);
+export const metadata: Metadata = {
+  title: "12kebaad — Career, College & Exam Guidance After Class 12",
+  description:
+    "12kebaad helps Class 12 students in India find the right career, college & entrance exam with real LPA salary ranges and a free 60-second career match quiz.",
+  alternates: {
+    canonical: "https://12kebaad.in",
+  },
+  openGraph: {
+    title: "12kebaad — Career, College & Exam Guidance After Class 12",
+    description:
+      "12kebaad helps Class 12 students in India find the right career, college & entrance exam with real LPA salary ranges and a free 60-second career match quiz.",
+    url: "https://12kebaad.in",
+    siteName: "12kebaad",
+    type: "website",
+    locale: "en_IN",
+  },
+};
 
-  useEffect(() => {
-    fetch('/api/colleges/top')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setTopColleges(data);
-        }
-      })
-      .catch(console.error);
-  }, []);
+export default async function HomePage() {
+  const stats = await getPlatformStats();
 
   return (
     <main className="full-screen-layout">
@@ -51,8 +51,7 @@ export default function HomePage() {
               <span className="text-accent">We&apos;ve been there. Let&apos;s fix it.</span>
             </h1>
             <p className="hero-subtitle">
-              The pressure is real, and generic advice doesn&apos;t help. 
-              Get a data-driven career roadmap based on your unique passions, not just your marks.
+              The pressure is real, and generic advice doesn&apos;t help. At 12kebaad, you get a data-driven career roadmap built around your interests, budget, and real Indian LPA salaries—not just your marks.
             </p>
             
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -83,15 +82,15 @@ export default function HomePage() {
           boxShadow: '0 12px 30px rgba(30, 58, 95, 0.15)'
         }}>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>365+</h3>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>{stats.careersLabel}</h3>
             <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Careers</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>158+</h3>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>{stats.collegesLabel}</h3>
             <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Colleges</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
-            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>75+</h3>
+            <h3 style={{ fontSize: '1.4rem', fontWeight: '800', marginBottom: '0.1rem' }}>{stats.examsLabel}</h3>
             <p style={{ opacity: 0.85, fontSize: '0.75rem' }}>Entrance Exams</p>
           </div>
           <div style={{ textAlign: 'center', minWidth: '80px' }}>
@@ -312,7 +311,7 @@ export default function HomePage() {
                   <GraduationCap size={22} />
                 </div>
                 <h3 style={{ fontSize: '1.15rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.6rem' }}>
-                  75+ Entrance Exam Pathways
+                  {stats.examsLabel} Entrance Exam Pathways
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: '1.6' }}>
                   Explore eligibility criteria, target degrees, and exam timelines across JEE, NEET, CUET UG, CLAT, IPMAT, CA, and design/merit routes.
@@ -358,38 +357,7 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid-cards">
-          {topColleges.length > 0 ? topColleges.map((college, i) => (
-            <Link href={`/college/${college.id}`} key={i} className="glass-panel" style={{ textDecoration: 'none', transition: 'all 0.3s', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <p style={{ color: 'var(--success)', fontWeight: '700', fontSize: '0.8rem', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-                  {college.realityScore ? `Score: ${college.realityScore}/10` : 'Top College'}
-                </p>
-                <h3 style={{ fontSize: '1.2rem', color: 'var(--primary)', marginBottom: '0.75rem' }}>{college.name}</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <MapPin size={14} /> {college.location}, {college.state}
-                </p>
-              </div>
-            </Link>
-          )) : (
-            <>
-              {[
-                { name: "Engineering Excellence", desc: "Top IITs, NITs and private universities for technical education.", count: "100+ Colleges" },
-                { name: "Business & Management", desc: "Premium IIMs and B-Schools for future leaders.", count: "50+ Colleges" },
-                { name: "Medical & Science", desc: "Leading medical colleges and research institutes.", count: "40+ Colleges" }
-              ].map((cat, i) => (
-                <Link href="/colleges" key={i} className="glass-panel" style={{ textDecoration: 'none', transition: 'all 0.3s' }}>
-                  <p style={{ color: 'var(--accent)', fontWeight: '700', fontSize: '0.8rem', textTransform: 'uppercase', marginBottom: '0.5rem' }}>{cat.count}</p>
-                  <h3 style={{ fontSize: '1.2rem', color: 'var(--primary)', marginBottom: '0.75rem' }}>{cat.name}</h3>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>{cat.desc}</p>
-                </Link>
-              ))}
-              <div style={{ gridColumn: '1 / -1', textAlign: 'center', marginTop: '1rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-                * We aggregate data from top Indian institutions based on recent placement and reality scores.
-              </div>
-            </>
-          )}
-        </div>
+        <TopCollegesGrid />
       </section>
 
       {/* CTA Bottom Section */}

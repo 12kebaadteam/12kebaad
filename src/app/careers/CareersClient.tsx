@@ -58,7 +58,13 @@ const STREAM_DISPLAY: Record<string, string> = {
 
 type SortOption = 'demand' | 'salary' | 'fastest' | 'name'
 
-export default function CareersClient({ initialCareers = [] }: { initialCareers?: CareerItem[] }) {
+export default function CareersClient({
+  initialCareers = [],
+  careersLabel = '365+',
+}: {
+  initialCareers?: CareerItem[]
+  careersLabel?: string
+}) {
   const [careers, setCareers] = useState<CareerItem[]>(initialCareers)
   const [loading, setLoading] = useState(initialCareers.length === 0)
   const [activeStream, setActiveStream] = useState<string>('ALL')
@@ -220,7 +226,7 @@ export default function CareersClient({ initialCareers = [] }: { initialCareers?
           Explore Career Roadmaps
         </h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '0.45rem', fontSize: '0.98rem', maxWidth: '720px' }}>
-          Detailed salary insights, eligibility, required entrance exams, and college pathways for {careers.length || '365+'}{' '}
+          Detailed salary insights, eligibility, required entrance exams, and college pathways for {careers.length || careersLabel}{' '}
           careers after Class 12.
         </p>
       </div>

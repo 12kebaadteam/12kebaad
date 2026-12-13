@@ -87,7 +87,7 @@ const STREAM_OPTIONS: {
   {
     id: 'Any',
     label: 'Not Sure / Any Stream',
-    subLabel: 'Explore all 365+ career paths without stream restrictions',
+    subLabel: 'Explore all career paths without stream restrictions',
     icon: <Compass size={24} />,
   },
 ]
@@ -231,8 +231,10 @@ const DEFAULT_STATE: QuizState = {
 
 export default function CareerQuizFunnel({
   initialStep,
+  careersLabel = '365+',
 }: {
   initialStep?: 1 | 2 | 3
+  careersLabel?: string
 }) {
   const router = useRouter()
   const [quizState, setQuizState] = useState<QuizState>(DEFAULT_STATE)
@@ -559,7 +561,11 @@ export default function CareerQuizFunnel({
                       </div>
                       <div className="quiz-stream-copy">
                         <span className="quiz-stream-label">{opt.label}</span>
-                        <span className="quiz-stream-sub">{opt.subLabel}</span>
+                        <span className="quiz-stream-sub">
+                          {opt.id === 'Any'
+                            ? `Explore all ${careersLabel} career paths without stream restrictions`
+                            : opt.subLabel}
+                        </span>
                       </div>
                       <div className="quiz-check-circle" aria-hidden="true">
                         {isSelected && <Check size={16} strokeWidth={3} />}

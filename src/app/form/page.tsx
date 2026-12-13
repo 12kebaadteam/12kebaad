@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import LoginButton from '../../components/LoginButton'
 import Link from 'next/link'
 import { Metadata } from 'next'
+import { getPlatformStats } from '@/lib/stats'
 
 export const metadata: Metadata = {
   title: "Sign In to 12kebaad | Your Career Journey Starts Here",
@@ -27,6 +28,8 @@ export default async function FormPage({
   if (session) {
     redirect(callbackUrl || "/quiz")
   }
+
+  const stats = await getPlatformStats()
 
   const getErrorMessage = (err?: string) => {
     if (!err) return null
@@ -116,7 +119,7 @@ export default async function FormPage({
           }}>
             {[
               '✦ Personalized career roadmap based on your interests',
-              '✦ Save and compare 365+ careers across all streams',
+              `✦ Save and compare ${stats.careersLabel} careers across all streams`,
               '✦ Top college recommendations matched to your profile',
             ].map((point, i) => (
               <div key={i} style={{

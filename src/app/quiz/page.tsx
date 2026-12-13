@@ -1,4 +1,5 @@
 import CareerQuizFunnel from '@/components/CareerQuizFunnel'
+import { getPlatformStats } from '@/lib/stats'
 
 export const metadata = {
   title: 'Career Quiz — Find Your Top 3 Matches in 60 Seconds | 12kebaad',
@@ -16,5 +17,7 @@ export default async function QuizPage({
   const initialStep =
     parsed === 1 || parsed === 2 || parsed === 3 ? parsed : undefined
 
-  return <CareerQuizFunnel initialStep={initialStep} />
+  const stats = await getPlatformStats()
+
+  return <CareerQuizFunnel initialStep={initialStep} careersLabel={stats.careersLabel} />
 }

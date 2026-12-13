@@ -8,11 +8,16 @@ import NavBar from "../components/NavBar";
 import Footer from "../components/Footer";
 import CookieConsent from "../components/CookieConsent";
 import Providers from "./providers";
+import { SOCIAL_SAME_AS } from "../lib/socialLinks";
 import "./globals.css";
 
+const HOMEPAGE_TITLE = "12kebaad — Career, College & Exam Guidance After Class 12";
+const HOMEPAGE_DESCRIPTION =
+  "12kebaad helps Class 12 students in India find the right career, college & entrance exam with real LPA salary ranges and a free 60-second career match quiz.";
+
 export const metadata: Metadata = {
-  title: "12kebaad | AI Career Predictor & Decision Engine for Class 12",
-  description: "Stop searching, start deciding. 12kebaad maps 365+ careers, 158+ colleges, and 75+ entrance exams to predict your Top 3 personalized career matches in under 60 seconds.",
+  title: HOMEPAGE_TITLE,
+  description: HOMEPAGE_DESCRIPTION,
   keywords: [
     "career options after 12th", "best career paths after 12th", "career options after 12th science", 
     "career paths after 12th commerce", "career options after 12th arts", "high salary careers after 12th", 
@@ -38,8 +43,8 @@ export const metadata: Metadata = {
     google: "pLbOeBX0gDt96W34_QrmIs5Qapbz9GTXhGBP0dCk3PM",
   },
   openGraph: {
-    title: "12kebaad | Predict Your Future After Class 12",
-    description: "Get a personalized career roadmap and top colleges based on your marks and interests in 1 minute.",
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
     type: "website",
     locale: "en_IN",
     url: "https://12kebaad.in",
@@ -96,15 +101,18 @@ export default function RootLayout({
                   "@type": "Organization",
                   "@id": "https://12kebaad.in/#organization",
                   "name": "12kebaad",
-                  "url": "https://12kebaad.in",
+                  "alternateName": "12kebaad.in",
+                  "url": "https://12kebaad.in/",
                   "logo": "https://12kebaad.in/logo.png",
-                  "description": "AI-powered career predictor and decision engine for Class 12 students in India."
+                  "description": HOMEPAGE_DESCRIPTION,
+                  "sameAs": SOCIAL_SAME_AS
                 },
                 {
                   "@type": "WebSite",
                   "@id": "https://12kebaad.in/#website",
-                  "url": "https://12kebaad.in",
                   "name": "12kebaad",
+                  "alternateName": ["12kebaad.in", "12 Ke Baad"],
+                  "url": "https://12kebaad.in/",
                   "publisher": { "@id": "https://12kebaad.in/#organization" },
                   "potentialAction": {
                     "@type": "SearchAction",
@@ -113,7 +121,7 @@ export default function RootLayout({
                   }
                 }
               ]
-            })
+            }).replace(/</g, "\\u003c")
           }}
         />
 

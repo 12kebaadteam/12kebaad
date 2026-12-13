@@ -1,6 +1,9 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { ShieldCheck, HeartHandshake, Lightbulb, LineChart, Target, UserCheck } from 'lucide-react'
+import { getPlatformStats } from '@/lib/stats'
+
+export const revalidate = 3600
 
 export const metadata: Metadata = {
   title: "For Parents | Guiding Your Child's Future - 12kebaad",
@@ -10,7 +13,8 @@ export const metadata: Metadata = {
   },
 }
 
-export default function ParentsPage() {
+export default async function ParentsPage() {
+  const stats = await getPlatformStats()
   return (
     <div className="animate-fade-in" style={{ maxWidth: '900px', margin: '0 auto', paddingBottom: '4rem' }}>
       <section style={{ textAlign: 'center', marginBottom: '4rem', paddingTop: '2rem' }}>
@@ -34,7 +38,7 @@ export default function ParentsPage() {
               Data-Driven Decisions
             </h3>
             <p style={{ color: 'var(--text-main)', lineHeight: '1.6' }}>
-              Our recommendations are not based on guesswork. We analyze 365+ Indian career paths, incorporating real-time market demand, salary ranges, and growth trends to ensure your child chooses a viable path.
+              Our recommendations are not based on guesswork. We analyze {stats.careersLabel} Indian career paths, incorporating real-time market demand, salary ranges, and growth trends to ensure your child chooses a viable path.
             </p>
           </div>
           <div>

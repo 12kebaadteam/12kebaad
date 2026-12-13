@@ -1,4 +1,35 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { SOCIAL_LINKS, type SocialLinkItem } from "../lib/socialLinks";
+
+const SOCIAL_ICONS: Record<SocialLinkItem["name"], ReactNode> = {
+  Instagram: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  ),
+  YouTube: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+      <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
+    </svg>
+  ),
+  LinkedIn: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+      <rect width="4" height="12" x="2" y="9" />
+      <circle cx="4" cy="4" r="2" />
+    </svg>
+  ),
+  Quora: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7.5" />
+      <path d="M13 14.5c1.6 1.5 2.7 4 5.5 3.5" />
+    </svg>
+  ),
+};
 
 export default function Footer() {
   return (
@@ -24,6 +55,20 @@ export default function Footer() {
             <p style={{ color: "var(--text-muted)", fontSize: "0.95rem", lineHeight: "1.6", maxWidth: '300px' }}>
               The definitively smarter way to navigate your career after Class 12. Decision-first guidance for a brighter future.
             </p>
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginTop: '1.25rem' }}>
+              {SOCIAL_LINKS.map((item) => (
+                <a
+                  key={item.name}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'var(--text-muted)', transition: 'color 0.2s', display: 'inline-flex', padding: '0.25rem' }}
+                  aria-label={item.name}
+                >
+                  {SOCIAL_ICONS[item.name]}
+                </a>
+              ))}
+            </div>
           </div>
 
           {/* Links Columns */}
@@ -58,24 +103,16 @@ export default function Footer() {
           paddingTop: '2rem',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '1rem'
+          alignItems: 'center'
         }}>
-          <p style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
-            © 2026 <span style={{ fontWeight: '600', color: 'var(--primary)' }}>MyPaperTrail</span>. All rights reserved.
+          <p style={{ 
+            fontSize: 'clamp(0.75rem, 3.3vw, 0.9rem)', 
+            color: 'var(--text-muted)',
+            whiteSpace: 'nowrap',
+            margin: 0
+          }}>
+            © 2026 <span style={{ fontWeight: '600', color: 'var(--primary)' }}>12kebaad</span> · Built by <span style={{ fontWeight: '600', color: 'var(--primary)' }}>MyPaperTrail</span>
           </p>
-          <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-             <a href="https://www.instagram.com/12kebaad?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)', transition: 'color 0.2s', display: 'flex' }} aria-label="Instagram">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
-             </a>
-             <a href="https://youtube.com/@12kebaad?si=Zzkp_Ouvw7YKN6q0" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)', transition: 'color 0.2s', display: 'flex' }} aria-label="YouTube">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/>
-                  <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/>
-                </svg>
-             </a>
-          </div>
         </div>
       </div>
     </footer>

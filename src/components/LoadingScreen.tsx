@@ -6,7 +6,7 @@ import { Cpu } from "lucide-react";
 
 const messages = [
   "Analyzing your profile...",
-  "Comparing with 365+ career paths...",
+  "Comparing across verified career paths...",
   "Running decision logic...",
   "Filtering by reality score...",
   "Consulting AI Advisor...",

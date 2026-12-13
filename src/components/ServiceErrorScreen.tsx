@@ -69,7 +69,7 @@ const ERROR_CONFIGS: Record<ServiceErrorType, ErrorConfig> = {
     accentVariant: 'blue',
     title: 'Instant Match Mode Active',
     description:
-      'Our core 365+ career matching engine is running in direct deterministic mode—delivering instant, unbiased salary, exam, and stream recommendations with full accuracy.',
+      'Our core career matching engine is running in direct deterministic mode—delivering instant, unbiased salary, exam, and stream recommendations with full accuracy.',
     icon: <Zap size={28} aria-hidden="true" />,
   },
   NOT_FOUND: {
