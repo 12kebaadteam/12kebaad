@@ -1,66 +1,106 @@
 import AdminLayout from "@/components/AdminLayout";
 import { prisma } from "@/lib/prisma";
-import { deleteUser } from "./actions";
-import { Trash2 } from "lucide-react";
+import AdminUsersClient, { AdminUserRow, UserFilterType } from "./AdminUsersClient";
 
-export default async function UsersPage() {
+export const dynamic = "force-dynamic";
+
+export default async function UsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const params = await searchParams;
+  const rawType = (params.type || "").toLowerCase();
+  const initialFilter: UserFilterType =
+    rawType === "anonymous" || rawType === "registered" ? rawType : "all";
+
   const users = await prisma.user.findMany({
-    orderBy: { createdAt: 'desc' }
+    orderBy: { updatedAt: "desc" },
+    include: {
+      preferences: {
+        select: { stream: true, location: true },
+      },
+      quizSessions: {
+        orderBy: { updatedAt: "desc" },
+        include: {
+          results: {
+            orderBy: { rank: "asc" },
+            include: { career: { select: { name: true } } },
+          },
+        },
+      },
+    },
+  });
+
+  const rows: AdminUserRow[] = users.map((u) => {
+    const isAnon = u.userType === "anonymous" || u.isAnonymous;
+    const latestSession = u.quizSessions[0];
+    const completedSession = u.quizSessions.find(
+      (s) =>
+        s.status === "COMPLETED" ||
+        s.results.length > 0 ||
+        (Array.isArray(s.matchedCareers) && s.matchedCareers.length > 0)
+    );
+
+    let quizStatus: AdminUserRow["quizStatus"] = "Not Started";
+    let topCareerPreview: string | null = null;
+
+    if (completedSession) {
+      quizStatus = "Completed";
+      const fromResults = completedSession.results
+        .map((r) => r.career?.name)
+        .filter((n): n is string => Boolean(n));
+      if (fromResults.length > 0) {
+        topCareerPreview = fromResults.slice(0, 2).join(", ");
+      } else if (Array.isArray(completedSession.matchedCareers)) {
+        const names = (completedSession.matchedCareers as Array<{ name?: string }>)
+          .map((m) => m?.name)
+          .filter((n): n is string => Boolean(n));
+        if (names.length > 0) {
+          topCareerPreview = names.slice(0, 2).join(", ");
+        }
+      }
+    } else if (latestSession) {
+      quizStatus = "Incomplete / Null";
+    }
+
+    const readableId =
+      u.displayId ||
+      latestSession?.displayId ||
+      (isAnon
+        ? `ANON-${u.createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${u.id.slice(-4).toUpperCase()}`
+        : u.email || u.id);
+
+    const lastActivity = latestSession?.updatedAt || u.updatedAt || u.createdAt;
+
+    return {
+      id: u.id,
+      readableId,
+      userType: isAnon ? "anonymous" : "registered",
+      name: u.name,
+      email: u.email,
+      state: u.state || u.preferences?.location || null,
+      stream: u.stream || latestSession?.stream || u.preferences?.stream || null,
+      quizStatus,
+      quizStep: latestSession?.currentStep ?? null,
+      quizAttemptsCount: u.quizSessions.length,
+      topCareerPreview,
+      createdAtIso: u.createdAt.toISOString(),
+      lastActivityIso: lastActivity.toISOString(),
+    };
   });
 
   return (
     <AdminLayout>
       <div style={{ marginBottom: "2rem" }}>
-        <h1 style={{ color: "var(--primary)" }}>Users & Leads</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Only administrators can permanently delete user data.</p>
+        <h1 style={{ color: "var(--primary)", fontSize: "2rem", fontWeight: 800 }}>
+          Users &amp; Quiz Tracking
+        </h1>
+        <p style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>
+          Filter between anonymous quiz visitors (ANON-...) and registered users. Partial or abandoned quizzes display gracefully as Incomplete / Null.
+        </p>
       </div>
-      <div className="glass-panel" style={{ overflowX: "auto" }}>
-        <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-        <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <th style={{ padding: '1rem' }}>Name</th>
-              <th style={{ padding: '1rem' }}>Email</th>
-              <th style={{ padding: '1rem' }}>State</th>
-              <th style={{ padding: '1rem' }}>Stream</th>
-              <th style={{ padding: '1rem' }}>Joined</th>
-              <th style={{ padding: '1rem' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 && (
-               <tr><td colSpan={6} style={{ padding: '1rem', textAlign: 'center' }}>No users</td></tr>
-            )}
-            {users.map(u => (
-              <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                <td style={{ padding: '1rem' }}>{u.name || 'N/A'}</td>
-                <td style={{ padding: '1rem' }}>{u.email}</td>
-                <td style={{ padding: '1rem' }}>{u.state || 'N/A'}</td>
-                <td style={{ padding: '1rem' }}>{u.stream || 'N/A'}</td>
-                <td style={{ padding: '1rem' }}>{u.createdAt.toLocaleDateString()}</td>
-                <td style={{ padding: '1rem' }}>
-                  <form action={async () => {
-                    'use server'
-                    await deleteUser(u.id)
-                  }}>
-                    <button 
-                      type="submit" 
-                      style={{ 
-                        background: 'none', border: 'none', color: '#ef4444', 
-                        cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.4rem' 
-                      }}
-                      title="Delete User Data"
-                    >
-                      <Trash2 size={16} /> Delete
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      </div>
+      <AdminUsersClient users={rows} initialFilter={initialFilter} />
     </AdminLayout>
-  )
+  );
 }

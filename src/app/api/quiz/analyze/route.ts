@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
 import { Career } from '@prisma/client'
 import prisma from '@/lib/prisma'
+import { authOptions, getAuthenticatedUser } from '@/lib/auth'
+import { upsertQuizSessionRecord } from '@/lib/quizTracking'
 import { STREAM_LABELS, WorkStylePreferences, RankedCareerMatch } from '@/lib/quizTypes'
 
 interface AnalyzeRequestBody {
@@ -8,6 +11,8 @@ interface AnalyzeRequestBody {
   selectedSectors?: string[]
   selectedTags?: string[]
   workStylePreferences?: WorkStylePreferences
+  anonymousId?: string | null
+  quizSessionId?: string | null
   // Legacy fallback fields
   interests?: string[]
   selections?: string[]
@@ -297,8 +302,56 @@ export async function POST(req: NextRequest) {
       }
     })
 
+    let trackedSessionId: string | null = null
+    let trackedAnonymousId: string | null = body.anonymousId ?? null
+    try {
+      const session = await getServerSession(authOptions)
+      const dbUser = await getAuthenticatedUser(session)
+
+      const tracked = await upsertQuizSessionRecord({
+        authenticatedUserId: dbUser?.id || null,
+        anonymousId: body.anonymousId ?? null,
+        quizSessionId: body.quizSessionId ?? null,
+        currentStep: 3,
+        stream: userStream,
+        selectedSectors,
+        selectedTags,
+        workStylePreferences: prefs,
+        matchedCareers: recommendations,
+        status: 'COMPLETED',
+        hasStreamField: true,
+        hasSectorsField: true,
+        hasTagsField: true,
+        hasPrefsField: true,
+        hasMatchedField: true,
+      })
+
+      trackedSessionId = tracked.quizSession.id
+      trackedAnonymousId = tracked.anonymousId
+
+      if (recommendations.length > 0) {
+        await prisma.quizResult.deleteMany({
+          where: { sessionId: tracked.quizSession.id },
+        })
+        await prisma.quizResult.createMany({
+          data: recommendations.map((r, idx) => ({
+            sessionId: tracked.quizSession.id,
+            careerId: r.careerId,
+            matchScore: Math.round(r.matchScore || 90),
+            matchReason:
+              r.matchReasons?.join(' • ') || r.whyItFits || 'Strong profile match',
+            rank: idx + 1,
+          })),
+        })
+      }
+    } catch (trackErr) {
+      console.error('Non-blocking quiz analyze DB logging error:', trackErr)
+    }
+
     return NextResponse.json({
-      quizRunId: crypto.randomUUID(),
+      quizRunId: trackedSessionId || crypto.randomUUID(),
+      quizSessionId: trackedSessionId,
+      anonymousId: trackedAnonymousId,
       stream: userStream,
       selectedSectors,
       selectedTags,

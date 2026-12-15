@@ -14,13 +14,15 @@ export async function GET(req: NextRequest) {
     orderBy: { createdAt: 'desc' },
   })
 
-  const headers = ['Name', 'Email', 'Mobile', 'State', 'Stream', 'Registered']
+  const headers = ['ReadableID', 'UserType', 'Name', 'Email', 'Mobile', 'State', 'Stream', 'Registered']
   const rows = users.map(u => [
+    `"${(u.displayId || u.id).replace(/"/g, '""')}"`,
+    `"${(u.userType || (u.isAnonymous ? 'anonymous' : 'registered')).replace(/"/g, '""')}"`,
     `"${(u.name || '').replace(/"/g, '""')}"`,
     `"${(u.email || '').replace(/"/g, '""')}"`,
     `"${(u.mobile || '').replace(/"/g, '""')}"`,
-    `"${(u.preferences?.location || 'Not Specified').replace(/"/g, '""')}"`,
-    `"${(u.preferences?.stream || 'Not Specified').replace(/"/g, '""')}"`,
+    `"${(u.preferences?.location || u.state || 'Not Specified').replace(/"/g, '""')}"`,
+    `"${(u.preferences?.stream || u.stream || 'Not Specified').replace(/"/g, '""')}"`,
     `"${new Date(u.createdAt).toLocaleDateString('en-IN')}"`,
   ].join(','))
 

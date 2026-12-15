@@ -3,6 +3,7 @@ import GoogleProvider from "next-auth/providers/google"
 import CredentialsProvider from "next-auth/providers/credentials"
 import prisma from "./prisma"
 import { sendWelcomeEmail } from "./resend"
+import { generateUniqueReadableId, ensureRegisteredUserMetadata } from "./quizTracking"
 
 /**
  * Resolves a verified database User for the given NextAuth session.
@@ -20,14 +21,19 @@ export async function getAuthenticatedUser(session: any): Promise<{ id: string; 
   const rawEmail = session.user.email
   const normalizedEmail = rawEmail ? rawEmail.trim().toLowerCase() : null
 
-  // 1. If candidateId is provided and NOT the legacy "admin-1" dummy string, verify in DB
+      // 1. If candidateId is provided and NOT the legacy "admin-1" dummy string, verify in DB
   if (candidateId && candidateId !== "admin-1") {
     try {
       const user = await prisma.user.findUnique({
         where: { id: candidateId },
-        select: { id: true, email: true, name: true }
+        select: { id: true, email: true, name: true, displayId: true, userType: true, isAnonymous: true }
       })
-      if (user) return user
+      if (user) {
+        if (!user.displayId || user.userType !== "registered" || user.isAnonymous) {
+          await ensureRegisteredUserMetadata(user.id).catch(() => {})
+        }
+        return { id: user.id, email: user.email, name: user.name }
+      }
     } catch (err) {
       console.error("Error looking up user by candidateId:", err)
     }
@@ -38,20 +44,26 @@ export async function getAuthenticatedUser(session: any): Promise<{ id: string; 
     try {
       let user = await prisma.user.findUnique({
         where: { email: normalizedEmail },
-        select: { id: true, email: true, name: true }
+        select: { id: true, email: true, name: true, displayId: true, userType: true, isAnonymous: true }
       })
 
       // 3. If user doesn't exist in DB at all, safely create so authenticated user has a real record
       if (!user) {
+        const displayId = await generateUniqueReadableId("USER")
         user = await prisma.user.create({
           data: {
             email: normalizedEmail,
-            name: session.user.name || (session.user.role === "admin" ? "Admin" : "User")
+            name: session.user.name || (session.user.role === "admin" ? "Admin" : "User"),
+            displayId,
+            userType: "registered",
+            isAnonymous: false,
           },
-          select: { id: true, email: true, name: true }
+          select: { id: true, email: true, name: true, displayId: true, userType: true, isAnonymous: true }
         })
+      } else if (!user.displayId || user.userType !== "registered" || user.isAnonymous) {
+        await ensureRegisteredUserMetadata(user.id).catch(() => {})
       }
-      return user
+      return { id: user.id, email: user.email, name: user.name }
     } catch (err) {
       console.error("Error resolving or creating user by email:", err)
     }
@@ -145,10 +157,14 @@ export const authOptions: NextAuthOptions = {
             where: { email: normalizedEmail }
           })
           if (!existingUser) {
+            const displayId = await generateUniqueReadableId("USER")
             const newUser = await prisma.user.create({
               data: {
                 email: normalizedEmail,
-                name: user.name || "Google User"
+                name: user.name || "Google User",
+                displayId,
+                userType: "registered",
+                isAnonymous: false,
               }
             })
             if (newUser.email) {
@@ -156,6 +172,8 @@ export const authOptions: NextAuthOptions = {
                 console.error("Welcome email background send error:", e)
               })
             }
+          } else if (!existingUser.displayId || existingUser.userType !== "registered" || existingUser.isAnonymous) {
+            await ensureRegisteredUserMetadata(existingUser.id).catch(() => {})
           }
         } catch (e) {
           console.error("Error creating Google user in signIn callback:", e)

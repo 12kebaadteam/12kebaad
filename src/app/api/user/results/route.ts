@@ -11,7 +11,10 @@ export async function GET() {
   }
 
   const latestSession = await prisma.quizSession.findFirst({
-    where: { userId: dbUser.id },
+    where: {
+      userId: dbUser.id,
+      results: { some: {} },
+    },
     orderBy: { createdAt: 'desc' },
     include: {
       results: {
@@ -30,12 +33,20 @@ export async function GET() {
   return NextResponse.json({ 
     results: {
       quizRunId: latestSession.id,
-      stream: latestSession.stream,
-      selectedSectors: [],
-      selectedTags: latestSession.interests || [],
-      workStylePreferences: {},
+      quizSessionId: latestSession.id,
+      stream: latestSession.stream || 'Any',
+      selectedSectors: Array.isArray(latestSession.selectedSectors)
+        ? (latestSession.selectedSectors as string[])
+        : [],
+      selectedTags: Array.isArray(latestSession.selectedTags)
+        ? (latestSession.selectedTags as string[])
+        : latestSession.interests || [],
+      workStylePreferences:
+        (latestSession.workStylePreferences as Record<string, string>) || {},
       persistedForEmail: dbUser.email?.trim().toLowerCase() || dbUser.id,
-      emailSentForEmail: dbUser.email?.trim().toLowerCase() || dbUser.id,
+      emailSentForEmail: latestSession.emailSentAt
+        ? dbUser.email?.trim().toLowerCase() || dbUser.id
+        : undefined,
       createdAt: latestSession.createdAt.toISOString(),
       recommendations: latestSession.results.map(r => ({
         careerId: r.careerId,
@@ -44,7 +55,7 @@ export async function GET() {
         sector: r.career.sector,
         stream: r.career.stream,
         description: r.career.description,
-        matchScore: r.matchScore,
+        matchScore: r.matchScore ?? 90,
         matchReasons: r.matchReason ? r.matchReason.split(' • ') : ['Strong profile match'],
         whyItFits: r.matchReason || 'Strong profile match',
         avg_salary_lpa: r.career.avg_salary_lpa,

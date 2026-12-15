@@ -3288,3 +3288,116 @@ textarea:not(.form-control) {
   margin: 0;
   line-height: 1.6;
 }
+
+/* ── Admin Dashboard Clickable Tiles & Tables ───────────────────── */
+.admin-tile-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: 20px;
+}
+
+.admin-tile-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.admin-metric-tile {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+  position: relative;
+  border: 1px solid var(--border);
+  transition: box-shadow 180ms ease-out, border-color 180ms ease-out, transform 180ms ease-out;
+}
+
+.admin-metric-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-metric-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: var(--bg-offset);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition: transform 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out, background-color 180ms ease-out;
+}
+
+.admin-tile-link:hover .admin-metric-tile {
+  border-color: var(--primary);
+  box-shadow: var(--shadow-lg);
+}
+
+.admin-tile-link:hover .admin-metric-arrow {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary-badge-bg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-tile-link:hover .admin-metric-tile {
+    transform: translateY(-4px);
+  }
+  .admin-tile-link:active .admin-metric-tile {
+    transform: translateY(-1px) scale(0.99);
+  }
+  .admin-tile-link:hover .admin-metric-arrow {
+    transform: translateX(3px);
+  }
+}
+
+.admin-table-wrapper {
+  overflow: auto;
+  max-width: 100%;
+  max-height: 70vh;
+}
+
+.admin-table-wrapper:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.admin-table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.admin-filter-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.admin-filter-pill[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}

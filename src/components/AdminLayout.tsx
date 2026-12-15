@@ -4,18 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
-  LayoutDashboard, Building2, Briefcase, ClipboardList,
+  LayoutDashboard, Building2, Briefcase, ClipboardList, ClipboardCheck,
   UploadCloud, Users, LogOut, Menu, X, MessageSquare, ThumbsUp, Shield, AlertTriangle
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 
 const menuItems = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { name: "Quiz Submissions", href: "/admin/quiz-submissions", icon: ClipboardCheck },
+  { name: "Users & Leads", href: "/admin/users", icon: Users },
   { name: "Careers", href: "/admin/careers", icon: Briefcase },
   { name: "Colleges", href: "/admin/colleges", icon: Building2 },
   { name: "Entrance Tests", href: "/admin/exams", icon: ClipboardList },
   { name: "CSV Upload", href: "/admin/uploads", icon: UploadCloud },
-  { name: "Users & Leads", href: "/admin/users", icon: Users },
   { name: "Comments", href: "/admin/comments", icon: MessageSquare },
   { name: "Feedback", href: "/admin/feedback", icon: ThumbsUp },
   { name: "Error Screens", href: "/admin/error-states", icon: AlertTriangle },

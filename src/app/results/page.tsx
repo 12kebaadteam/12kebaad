@@ -36,12 +36,18 @@ import {
   RankedCareerMatch,
   StoredQuizResults,
   STREAM_LABELS,
+  clearAnonId,
+  clearStoredQuizSessionId,
   decodeQuizStateToken,
   encodeQuizStateToken,
   formatEntryExam,
   formatTopCollegesList,
   formatTopCollegesText,
+  getStoredAnonId,
+  getStoredQuizSessionId,
+  setStoredQuizSessionId,
 } from '@/lib/quizTypes'
+import { linkAnonymousQuizOnce } from '@/lib/quizTrackingClient'
 
 function GoogleIcon() {
   return (
@@ -283,29 +289,50 @@ export default function ResultsPage() {
 
     setEmailStatus('sending')
 
-    fetch('/api/quiz/persist', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        stream: results.stream || savedState.stream || 'Any',
-        selectedSectors: results.selectedSectors?.length
-          ? results.selectedSectors
-          : savedState.selectedSectors || [],
-        selectedTags: results.selectedTags?.length
-          ? results.selectedTags
-          : savedState.selectedTags || [],
-        recommendations: results.recommendations.slice(0, 3),
-        sendEmail: true,
-      }),
-    })
-      .then((res) => res.json())
+    const anonId = results.anonymousId || getStoredAnonId()
+    let sessionId = results.quizSessionId || getStoredQuizSessionId()
+
+    ;(async () => {
+      if (anonId) {
+        const linked = await linkAnonymousQuizOnce(anonId)
+        if (linked?.quizSessionId && !sessionId) {
+          sessionId = linked.quizSessionId
+        }
+      }
+
+      const res = await fetch('/api/quiz/persist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stream: results.stream || savedState.stream || 'Any',
+          selectedSectors: results.selectedSectors?.length
+            ? results.selectedSectors
+            : savedState.selectedSectors || [],
+          selectedTags: results.selectedTags?.length
+            ? results.selectedTags
+            : savedState.selectedTags || [],
+          workStylePreferences: results.workStylePreferences || {},
+          recommendations: results.recommendations.slice(0, 3),
+          anonymousId: anonId,
+          quizSessionId: sessionId,
+          sendEmail: true,
+        }),
+      })
+      return res.json()
+    })()
       .then((data) => {
         if (data?.success) {
+          clearAnonId()
+          if (data.quizSessionId) {
+            setStoredQuizSessionId(data.quizSessionId)
+          }
           try {
             sessionStorage.setItem(emailedKey, '1')
             localStorage.setItem(emailedKey, '1')
             const updated: StoredQuizResults = {
               ...results,
+              quizSessionId: data.quizSessionId || results.quizSessionId,
+              anonymousId: undefined,
               persistedForEmail: userEmail,
               emailSentForEmail: data.emailSent ? userEmail : results.emailSentForEmail,
             }
@@ -346,6 +373,8 @@ export default function ResultsPage() {
 
   const handleRetakeQuiz = () => {
     try {
+      clearAnonId()
+      clearStoredQuizSessionId()
       localStorage.removeItem(QUIZ_STATE_KEY)
       localStorage.removeItem(QUIZ_STATE_STORAGE_ALIAS)
       localStorage.removeItem(QUIZ_RESULTS_KEY)

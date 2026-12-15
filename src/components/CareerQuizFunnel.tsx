@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Atom,
@@ -42,7 +43,15 @@ import {
   StreamOption,
   WorkStylePreferences,
   encodeQuizStateToken,
+  getOrCreateAnonId,
+  getStoredAnonId,
+  getStoredQuizSessionId,
+  setStoredQuizSessionId,
 } from '@/lib/quizTypes'
+import {
+  linkAnonymousQuizOnce,
+  syncQuizSessionProgress,
+} from '@/lib/quizTrackingClient'
 
 interface SectorItem {
   name: string
@@ -237,6 +246,7 @@ export default function CareerQuizFunnel({
   careersLabel?: string
 }) {
   const router = useRouter()
+  const { status: authStatus } = useSession()
   const [quizState, setQuizState] = useState<QuizState>(DEFAULT_STATE)
   const [hydrated, setHydrated] = useState(false)
   const [sectors, setSectors] = useState<SectorItem[]>([])
@@ -246,8 +256,17 @@ export default function CareerQuizFunnel({
   const [vibeIndex, setVibeIndex] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [anonId, setAnonId] = useState<string | null>(null)
+  const [quizSessionId, setQuizSessionId] = useState<string | null>(null)
   const vibeLockRef = useRef(false)
   const tier2BRef = useRef<HTMLDivElement>(null)
+  const initialSyncDoneRef = useRef(false)
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const latestQuizStateRef = useRef<QuizState>(DEFAULT_STATE)
+  const latestIdsRef = useRef<{ anonId: string | null; quizSessionId: string | null }>({
+    anonId: null,
+    quizSessionId: null,
+  })
 
   // Load persisted anonymous state from localStorage / sessionStorage
   useEffect(() => {
@@ -279,6 +298,7 @@ export default function CareerQuizFunnel({
   // Persist anonymous state to localStorage and sessionStorage on every change
   useEffect(() => {
     if (!hydrated) return
+    latestQuizStateRef.current = quizState
     try {
       const serialized = JSON.stringify(quizState)
       localStorage.setItem(QUIZ_STATE_KEY, serialized)
@@ -288,6 +308,117 @@ export default function CareerQuizFunnel({
       // ignore storage errors
     }
   }, [quizState, hydrated])
+
+  // Register a database record immediately when user begins the quiz (anonymous ANON-YYYYMMDD-XXXX or registered)
+  useEffect(() => {
+    if (!hydrated || authStatus === 'loading') return
+    let active = true
+
+    async function initQuizSession() {
+      let currentAnonId: string | null = null
+      let currentSessionId = getStoredQuizSessionId()
+
+      if (authStatus === 'authenticated') {
+        const storedAnon = getStoredAnonId()
+        if (storedAnon) {
+          const linked = await linkAnonymousQuizOnce(storedAnon)
+          if (linked?.quizSessionId) {
+            currentSessionId = linked.quizSessionId
+          }
+        }
+      } else {
+        currentAnonId = getOrCreateAnonId()
+      }
+
+      if (!active) return
+      setAnonId(currentAnonId)
+      if (currentSessionId) setQuizSessionId(currentSessionId)
+      latestIdsRef.current = { anonId: currentAnonId, quizSessionId: currentSessionId }
+
+      const res = await syncQuizSessionProgress({
+        anonymousId: currentAnonId,
+        quizSessionId: currentSessionId,
+        currentStep: latestQuizStateRef.current.currentStep,
+        stream: latestQuizStateRef.current.stream || null,
+        selectedSectors: latestQuizStateRef.current.selectedSectors,
+        selectedTags: latestQuizStateRef.current.selectedTags,
+        workStylePreferences: latestQuizStateRef.current.workStylePreferences,
+        status: 'IN_PROGRESS',
+      })
+
+      if (!active) return
+      if (res?.quizSessionId) {
+        setQuizSessionId(res.quizSessionId)
+        latestIdsRef.current.quizSessionId = res.quizSessionId
+      }
+      if (res?.anonymousId && authStatus !== 'authenticated') {
+        setAnonId(res.anonymousId)
+        latestIdsRef.current.anonId = res.anonymousId
+      }
+      initialSyncDoneRef.current = true
+    }
+
+    initQuizSession()
+    return () => {
+      active = false
+    }
+  }, [hydrated, authStatus])
+
+  // Progressively sync user choices to DB as they select stream, sectors, tags, or work-style options
+  useEffect(() => {
+    if (!hydrated || !initialSyncDoneRef.current || submitting) return
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current)
+    }
+    syncTimerRef.current = setTimeout(() => {
+      syncQuizSessionProgress({
+        anonymousId: latestIdsRef.current.anonId,
+        quizSessionId: latestIdsRef.current.quizSessionId,
+        currentStep: quizState.currentStep,
+        stream: quizState.stream || null,
+        selectedSectors: quizState.selectedSectors,
+        selectedTags: quizState.selectedTags,
+        workStylePreferences: quizState.workStylePreferences,
+        status: 'IN_PROGRESS',
+      }).then((res) => {
+        if (res?.quizSessionId && !latestIdsRef.current.quizSessionId) {
+          latestIdsRef.current.quizSessionId = res.quizSessionId
+          setQuizSessionId(res.quizSessionId)
+        }
+      })
+    }, 350)
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current)
+      }
+    }
+  }, [quizState, hydrated, submitting])
+
+  // Flush partial quiz state cleanly if visitor abandons midway / leaves page
+  useEffect(() => {
+    if (!hydrated) return
+    const flushOnLeave = () => {
+      if (!initialSyncDoneRef.current) return
+      syncQuizSessionProgress(
+        {
+          anonymousId: latestIdsRef.current.anonId,
+          quizSessionId: latestIdsRef.current.quizSessionId,
+          currentStep: latestQuizStateRef.current.currentStep,
+          stream: latestQuizStateRef.current.stream || null,
+          selectedSectors: latestQuizStateRef.current.selectedSectors,
+          selectedTags: latestQuizStateRef.current.selectedTags,
+          workStylePreferences: latestQuizStateRef.current.workStylePreferences,
+          status: 'IN_PROGRESS',
+        },
+        true
+      )
+    }
+    window.addEventListener('pagehide', flushOnLeave)
+    return () => {
+      window.removeEventListener('pagehide', flushOnLeave)
+    }
+  }, [hydrated])
 
   // Fetch live sectors and sector-specific interestTags from Neon DB
   useEffect(() => {
@@ -386,6 +517,15 @@ export default function CareerQuizFunnel({
   const submitQuiz = async (finalPrefs: WorkStylePreferences) => {
     setSubmitting(true)
     setSubmitError('')
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current)
+    }
+    const activeAnonId =
+      authStatus === 'authenticated'
+        ? null
+        : anonId || getStoredAnonId() || getOrCreateAnonId()
+    const activeSessionId = quizSessionId || getStoredQuizSessionId()
+
     try {
       const res = await fetch('/api/quiz/analyze', {
         method: 'POST',
@@ -395,6 +535,8 @@ export default function CareerQuizFunnel({
           selectedSectors: quizState.selectedSectors,
           selectedTags: quizState.selectedTags,
           workStylePreferences: finalPrefs,
+          anonymousId: activeAnonId,
+          quizSessionId: activeSessionId,
         }),
       })
       const data = await res.json()
@@ -402,8 +544,13 @@ export default function CareerQuizFunnel({
         throw new Error(data.error || 'Could not calculate career matches')
       }
 
+      if (data.quizSessionId) {
+        setStoredQuizSessionId(data.quizSessionId)
+      }
+
       const payloadToStore = {
         ...data,
+        anonymousId: data.anonymousId ?? activeAnonId ?? undefined,
         createdAt: new Date().toISOString(),
       }
       const serializedResults = JSON.stringify(payloadToStore)

@@ -23,11 +23,13 @@ export async function GET(req: NextRequest) {
 
     const rawData = users.map(u => ({
       ID: u.id,
+      ReadableID: u.displayId || u.id,
+      UserType: u.userType || (u.isAnonymous ? "anonymous" : "registered"),
       Name: u.name || "N/A",
       Email: u.email || "N/A",
       Mobile: u.mobile || "N/A",
-      Stream: u.preferences?.stream || "N/A",
-      Marks: u.preferences?.marks || 0,
+      Stream: u.preferences?.stream || u.stream || "N/A",
+      Marks: u.preferences?.marks ?? "N/A",
       Interests: u.preferences?.interests.join(", ") || "N/A",
       Budget: u.preferences?.budget || "N/A",
       RegisteredAt: u.createdAt.toISOString()

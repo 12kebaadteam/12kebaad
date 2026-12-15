@@ -9,6 +9,9 @@ datasource db {
 
 model User {
   id                 String              @id @default(cuid())
+  displayId          String?             @unique @map("display_id")
+  userType           String              @default("registered") @map("user_type") // "anonymous" | "registered"
+  isAnonymous        Boolean             @default(false) @map("is_anonymous")
   name               String?
   mobile             String?
   email              String?             @unique
@@ -27,6 +30,7 @@ model User {
   updatedAt          DateTime            @default(now()) @updatedAt
 
   @@index([email, mobile])
+  @@index([userType])
 }
 
 model Bookmark {
@@ -45,9 +49,9 @@ model UserPreference {
   userId         String   @unique
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   educationLevel String?  // Class 10th, Class 12th, Graduation, etc.
-  stream         String   // PCM, PCB, Commerce, Arts
-  marks          Float    // Percentage
-  interests      String[] // e.g. ["Business", "Tech", "Design"]
+  stream         String?  // PCM, PCB, Commerce, Arts (nullable)
+  marks          Float?   // Percentage (nullable)
+  interests      String[] @default([]) // e.g. ["Business", "Tech", "Design"]
   budget         Int?     // Max fee
   location       String?  // Preferred city/state
 }
@@ -92,13 +96,31 @@ model Career {
 }
 
 model QuizSession {
-  id           String       @id @default(cuid())
-  userId       String
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  results      QuizResult[]
-  stream       String
-  interests    String[]
-  createdAt    DateTime     @default(now())
+  id                   String       @id @default(cuid())
+  userId               String?
+  user                 User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  authenticatedUserId  String?      @map("authenticated_user_id")
+  anonymousId          String?      @unique @map("anonymous_id")
+  displayId            String?      @map("display_id")
+  userType             String       @default("anonymous") @map("user_type") // "anonymous" | "registered"
+  isAnonymous          Boolean      @default(true) @map("is_anonymous")
+  status               String       @default("IN_PROGRESS") // "IN_PROGRESS" | "COMPLETED"
+  currentStep          Int?         @map("current_step")
+  results              QuizResult[]
+  stream               String?
+  interests            String[]     @default([])
+  selectedSectors      Json?        @map("selected_sectors")
+  selectedTags         Json?        @map("selected_tags")
+  workStylePreferences Json?        @map("work_style_preferences")
+  matchedCareers       Json?        @map("matched_careers")
+  completedAt          DateTime?    @map("completed_at")
+  emailSentAt          DateTime?    @map("email_sent_at")
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([displayId])
+  @@index([userType])
 }
 
 model QuizResult {
@@ -107,9 +129,9 @@ model QuizResult {
   session       QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   careerId      String
   career        Career      @relation(fields: [careerId], references: [id], onDelete: Cascade)
-  matchScore    Int
+  matchScore    Int?
   matchReason   String?
-  rank          Int
+  rank          Int?
 }
 
 model CareerSkill {
